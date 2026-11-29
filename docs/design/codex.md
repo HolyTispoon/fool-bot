@@ -2679,6 +2679,24 @@ ends." and **Lock patrol**).
   resume`), or the turn has said nothing, there is no log. A panel is
   edited only when its own player clicks, so its log stands as of
   their last click while the other player acts.
+- **Nothing folded is lost: Full log.** The turn message and the
+  panel fold their earliest lines into "*and n more*" to stay within
+  Discord's 2000 characters, so **Full log** on the turn message sends
+  the clicker every line the turn has said, nothing folded, as many
+  private messages as it needs (`Codex.full_log`; the author,
+  2026-11-29: "I want to be able to see the full log"). Anyone who can
+  see the turn message may press it, since it holds nothing the
+  message does not. Under the last of those messages, **Post in
+  channel** (`PostLogView`) posts the same log, read again as it
+  stands, in the game's channel for everyone (the author, the same
+  day: "need to be able to see the log publicly as well"). The choice
+  taken was a button over posting every long turn automatically:
+  every message it posts spends the channel's bucket, so it spends
+  only when somebody asks, either player or a helper, and once a
+  press. No mention in either pings. The lines are this process's
+  memory, so after a restart it says the log was lost; a finished
+  turn's message stands without buttons, so the log is always the
+  current turn's.
 - **A panel is always drawn as an answer to something.** The author
   asked for it to stand alone rather than as a reply to the turn
   message (2026-10-09). Discord ties every message an interaction makes
@@ -3209,6 +3227,8 @@ Measured with the fakes, and held on every click of the whole-game test:
 | **Swap view**, or `/codex side_by_side`, on a table of several | **1**: the board through the gate | 1: the defer, or the ephemeral answer |
 | My hand, **Tech** of any seat of a table (step 4) | **0** | 2, as the duel's |
 | **My deck**, **Codex** -- of any seat, from the turn message, the hand, the panel or the tech picker | **0** | 2: the private defer, the picture its follow-up |
+| **Full log** on the turn message | **0** | 1 a 2000 characters of the log: the private answer, then its follow-ups |
+| **Post in channel** under a private **Full log** | **1 a 2000 characters of the log**: a channel message each | 1: the private message edited, its button gone |
 | Lock in patrol zone on a table's turn, the undo to the previous turn, a table's rematch | as the duel's: **3**, **1** then **3**, **1** | as the duel's |
 | **Repair base** on a free-for-all's panel | **1**: the turn message through the gate, as any action | 2: the defer, the panel edited in place |
 | A slot or a patroller chosen in the patrol view, an opponent's open slot among them | **0** | 1: the panel's edit |

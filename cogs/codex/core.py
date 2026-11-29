@@ -406,6 +406,35 @@ class CoreMixin:
             text = "\n".join([*head, f"*and {folded} more*", *body, *tail])
         return text[:MESSAGE_LIMIT]
 
+    def full_log(self, game: CodexGame) -> list[str]:
+        """
+        **Full log** on the turn message: the turn's heading and every
+        line it has said, nothing folded, as as many messages as
+        Discord's 2000 characters need -- what the turn message and the
+        panel fold into "and n more" to stay within one. A line longer
+        than a message is cut across two. Empty where this process has
+        not seen the turn's lines (after a restart).
+        """
+        lines = self.turn_lines.get(game.game_id)
+        if not lines:
+            return []
+        match = self.service.load(game)
+        pieces = []
+        for line in [self.turn_header(game, match), *(self.render_text(one, game) for one in lines)]:
+            while len(line) > MESSAGE_LIMIT:
+                pieces.append(line[:MESSAGE_LIMIT])
+                line = line[MESSAGE_LIMIT:]
+            pieces.append(line)
+        messages, current = [], ""
+        for piece in pieces:
+            joined = f"{current}\n{piece}" if current else piece
+            if len(joined) > MESSAGE_LIMIT:
+                messages.append(current)
+                joined = piece
+            current = joined
+        messages.append(current)
+        return messages
+
     def with_turn_log(self, game: CodexGame, text: str) -> str:
         """
         `text` -- an ephemeral message's, the panel's or the hand's --
