@@ -41,6 +41,7 @@ from cogs.codex_views import (
     ConcedeConfirmView,
     HandView,
     PatrolView,
+    PostLogView,
     RematchView,
     TechChoiceView,
     TechSavedView,
@@ -270,6 +271,43 @@ class PanelTests(TurnTestCase):
         own = call.last()[2].get("content") or call.last()[1][0]
         self.assertNotIn(TURN_LOG_HEADING, own)
         self.assertTrue(text.endswith(own), text[-80:])
+
+    async def test_full_log_shows_what_the_turn_message_folds(self) -> None:
+        """**Full log** on the turn message: every line the turn has said,
+        nothing folded, to the clicker alone, in as many messages as
+        Discord's 2000 characters need, spending nothing public. After a
+        restart, which loses the lines, it says so."""
+        cog = self.table.cog
+        cog.turn_lines[self.game.game_id] = [f"Line {n} " + "x" * 90 for n in range(40)]
+        self.assertIn("more*", cog.turn_text(self.game))
+        view = TurnMessageView(cog, self.game.game_id)
+        mark = len(self.table.game_channel.requests)
+        call = await self.table.press(view, "Full log", who=self.table.waiting)
+        self.assertNothingWentWrong(call)
+        self.assertEqual(len(self.table.game_channel.requests), mark)
+        sent = [answer for answer in call.answers if answer[0] != "response.defer"]
+        self.assertGreater(len(sent), 1)
+        texts = [(answer[2].get("content") or answer[1][0]) for answer in sent]
+        for answer, text in zip(sent, texts):
+            self.assertTrue(answer[2]["ephemeral"])
+            self.assertLessEqual(len(text), 2000)
+        whole = "\n".join(texts)
+        self.assertNotIn("more*", whole)
+        for n in range(40):
+            self.assertIn(f"Line {n} ", whole)
+        # **Post in channel**, under the last of them: the same log in
+        # public, one channel message a private one, and the button gone.
+        post = sent[-1][2]["view"]
+        self.assertIsInstance(post, PostLogView)
+        posted = await self.table.press(post, "Post in channel", who=self.table.waiting)
+        self.assertNothingWentWrong(posted)
+        self.assertIsNone(posted.last()[2]["view"])
+        public = self.table.game_channel.requests[mark:]
+        self.assertEqual(len(public), len(texts))
+        self.assertEqual([request[2].get("content") or request[1][0] for request in public], texts)
+        cog.turn_lines.pop(self.game.game_id)
+        call = await self.table.press(view, "Full log", who=self.table.waiting)
+        self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
 
     async def test_my_deck_answers_beside_the_hand_the_panel_and_the_tech_picker(self) -> None:
         """**My deck** -- on the turn message, under the other player's

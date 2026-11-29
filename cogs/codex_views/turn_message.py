@@ -62,6 +62,9 @@ LOGGER = logging.getLogger(__name__)
 #: The link to the game's page on the site, beside **View full image**.
 LIVE_BOARD_LABEL = "View live board"
 
+#: How long **Post in channel** stays under a private **Full log**.
+PANEL_LOG_TIMEOUT = 15 * 60
+
 NOT_YOUR_TABLE = "This table is not yours: only its players have a hand and a codex here."
 TECH_IN_READY_PHASE = (
     "In a test game each seat chooses its tech when its own turn begins, from "
@@ -132,6 +135,7 @@ class TurnMessageView(SafeView):
             ("My deck", "deck", discord.ButtonStyle.secondary),
             ("Tech", "tech", discord.ButtonStyle.secondary),
             ("Codex", "codex", discord.ButtonStyle.secondary),
+            ("Full log", "log", discord.ButtonStyle.secondary),
             ("Undo", "undo", discord.ButtonStyle.secondary),
             (swap_label(layout, game is not None and game.is_free_for_all), "swap",
              discord.ButtonStyle.secondary),
@@ -221,6 +225,25 @@ class TurnMessageView(SafeView):
             return
         await self.cog.send_codex(interaction, game, match, seat)
 
+    async def log(self, interaction: discord.Interaction) -> None:
+        """The turn's lines whole, to the clicker alone -- what the turn
+        message folds into "and n more" past Discord's 2000 characters
+        (`Codex.full_log`). Anyone who can see the message may read it:
+        it holds nothing the message does not."""
+        game = self.cog.games.get(self.game_id)
+        if game is None or game.status is not GameStatus.PLAYING:
+            await send_ephemeral(interaction, "This game is not being played.")
+            return
+        messages = self.cog.full_log(game)
+        if not messages:
+            await send_ephemeral(interaction, "This turn's log was lost when the bot restarted; "
+                                              "the turn message still shows what it said.")
+            return
+        for n, message in enumerate(messages, start=1):
+            last = {"view": PostLogView(self.cog, self.game_id)} if n == len(messages) else {}
+            await send_answer(interaction, message, ephemeral=True,
+                              allowed_mentions=discord.AllowedMentions.none(), **last)
+
     async def undo(self, interaction: discord.Interaction) -> None:
         """The undos open on the position, to the active player alone --
         and taking back the end of the turn before, to the player who
@@ -279,6 +302,49 @@ class TurnMessageView(SafeView):
         # answer, and it goes up through the gate like every other write.
         await acknowledge(interaction)
         await self.cog.refresh_match_image(game)
+
+
+class PostLogView(SafeView):
+    """
+    Under the last of **Full log**'s private messages: **Post in
+    channel**, the same log -- read again as it stands now -- posted
+    in the game's channel for everyone (the author, 2026-11-29: "need
+    to be able to see the log publicly as well"). Public only when
+    somebody asks, since every message it posts spends the channel's
+    bucket (docs/design/rate-limits.md). Either player or a helper may
+    post it; the button goes once pressed, so one click posts once.
+    No mention in it pings.
+    """
+
+    confirms_helper_clicks = False
+
+    def __init__(self, cog, game_id: str) -> None:
+        super().__init__(timeout=PANEL_LOG_TIMEOUT)
+        self.cog = cog
+        self.game_id = game_id
+        button = discord.ui.Button(label="Post in channel", style=discord.ButtonStyle.secondary)
+        button.callback = self.post
+        self.add_item(button)
+
+    async def post(self, interaction: discord.Interaction) -> None:
+        game = self.cog.games.get(self.game_id)
+        if game is None or game.status is not GameStatus.PLAYING:
+            await send_ephemeral(interaction, "This game is not being played.")
+            return
+        if not self.may_act_in_game(interaction, game):
+            await send_ephemeral(interaction, "Only the players can post the log.")
+            return
+        messages = self.cog.full_log(game)
+        channel = self.cog.bot.get_channel(game.channel_id) if game.channel_id else None
+        if not messages or channel is None:
+            await send_ephemeral(interaction, "This turn's log is not available any more.")
+            return
+        if interaction.response.is_done():
+            await interaction.edit_original_response(view=None)
+        else:
+            await interaction.response.edit_message(view=None)
+        for message in messages:
+            await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
 
 
 def side_label(game, match, seat: int) -> str:
