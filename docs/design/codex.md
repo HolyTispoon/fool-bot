@@ -3302,7 +3302,15 @@ the interaction's id, Discord's, so a host clock that is off by a second
 is off by that second here): INFO, console-only, one line a defer. A defer that fails
 with a 10062 fails before any picture's line is logged, so this is the
 line that says whether the click arrived late -- the lock, a stalled
-event loop -- or the bot was slow after it.
+event loop -- or the bot was slow after it. **The apply and its save
+are logged beside it** (`SafeView.apply`: "A Codex action applied and
+saved in N ms"), because they run on the event loop before an action's
+defer and the save writes every game the file holds: the "about 10 ms"
+above was one game in the file. **Summon** on the live host on
+2026-12-02 failed on its defer with a 10062 whose cause the traceback
+alone does not say; the save's encoder was the measured part of that
+path that grows with the file, and is the C one since (docs/design/gotchas.md, "The games file
+is written whole on every save").
 
 The gate's full-image link adds one settling edit after a burst of
 clicks, at most one per interval, as it does for D12 Ball (step 3 turned

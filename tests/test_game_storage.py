@@ -210,11 +210,19 @@ class GameStorageTests(unittest.TestCase):
     def test_a_failed_save_leaves_the_last_good_one_alone(self) -> None:
         self.save({"g1": build_game()})
 
-        with mock.patch.object(
-            storage.json,
-            "dump",
-            side_effect=OSError("no space left on device"),
-        ):
+        # The disk fills while the temporary file is being written: the
+        # file opens, and its write fails.
+        real_open = Path.open
+
+        def open_then_fail_to_write(path, *args, **kwargs):
+            file = real_open(path, *args, **kwargs)
+            if "w" in (args[0] if args else kwargs.get("mode", "r")):
+                def full(_text):
+                    raise OSError("no space left on device")
+                file.write = full
+            return file
+
+        with mock.patch.object(Path, "open", open_then_fail_to_write):
             with self.assertLogs(storage.LOGGER, level="ERROR"):
                 self.save({"g2": build_game("g2")})
 

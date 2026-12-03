@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import io
 import logging
+import time
 from typing import Awaitable, Callable, Optional, Sequence, TypeVar, Union
 
 import discord
@@ -282,11 +283,18 @@ class SafeView(GameLockedView):
         who clicked and `None` comes back. Authorisation comes before
         this and is not here.
         """
+        started = time.perf_counter()
         try:
             result = self.cog.service.apply_action(game.game_id, action)
         except RuleRefusal as error:
             await send_ephemeral(interaction, str(error))
             return None
+        # The apply and its save run on the event loop before the click
+        # is acknowledged; beside `_log_click_age`, this line says how
+        # much of a late acknowledgement was ours (docs/design/codex.md,
+        # "A click behind a busy game is acknowledged before it waits").
+        LOGGER.info("A Codex action applied and saved in %d ms",
+                    round((time.perf_counter() - started) * 1000))
         if result.refused:
             await self.refuse(interaction, self.cog.render_text(result.refusal, game))
             return None

@@ -139,8 +139,17 @@ def save_games(
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
 
+        # `dumps` and one write, never `dump` into the file: `dump`
+        # encodes in pure Python, chunk by chunk, where `dumps` takes the
+        # C encoder -- the same bytes, about seven times faster. Every
+        # click saves every game the file holds, finished ones included,
+        # on the event loop before the click is acknowledged, so this
+        # time grows with the file and counts against Discord's three
+        # seconds (docs/design/gotchas.md, "The games file is written
+        # whole on every save").
+        text = json.dumps(serialized_games, indent=2)
         with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(serialized_games, file, indent=2)
+            file.write(text)
 
         temporary_file.replace(path)
     except OSError as error:
