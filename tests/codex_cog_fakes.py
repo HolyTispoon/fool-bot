@@ -345,21 +345,33 @@ class Table:
         #: name, a kept one as it was.
         self.carried: dict = {}
         self.said: list[str] = []
+        #: What the cog last wrote to its turn-lines file, which a
+        #: `restart` reads back as the bot does.
+        self.turn_log: dict = {}
+        self.stack.enter_context(mock.patch.object(codex_core, "save_turn_log", side_effect=self.kept_turn_log))
         self.build({}, seed)
 
+    def kept_turn_log(self, kept: dict) -> None:
+        self.turn_log = json.loads(json.dumps(kept))
+
     def build(self, games: dict, seed: int = 7) -> None:
-        with mock.patch.object(codex_core, "load_games", return_value=games):
+        with mock.patch.object(codex_core, "load_games", return_value=games), \
+                mock.patch.object(codex_core, "load_turn_log", return_value=self.turn_log):
             self.cog = Codex(self.bot)
         self.cog.engine = RulesEngine(seed=seed)
         self.cog.tokens.refresh = mock.AsyncMock()
         self.cog.render_match_png = self.board_png
         self.cog.service.listeners.append(lambda game, result: self.said.extend(result.lines))
 
-    def restart(self) -> None:
-        """A bot restart: a new cog over the records as saved, with
-        nothing in memory -- no panel, no turn's lines."""
+    def restart(self, lose_turn_log: bool = False) -> None:
+        """A bot restart: a new cog over the records as saved and the
+        turns' lines as last written, with nothing else in memory -- no
+        panel. `lose_turn_log`: a restart with no turn-lines file, as on
+        the first start of a checkout that never wrote one."""
         from codex.game import CodexGame
 
+        if lose_turn_log:
+            self.turn_log = {}
         self.cog.boards.shutdown()
         saved = {
             game_id: CodexGame.from_dict(json.loads(json.dumps(game.to_dict())))

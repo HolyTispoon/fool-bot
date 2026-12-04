@@ -24,7 +24,9 @@ from save_patches import (
     SAVING_COG_MODULES,
     SAVING_MODULES,
     SAVING_VIEW_MODULES,
+    TURN_LOG_MODULES,
     refuse_stray_save,
+    refuse_stray_turn_log,
     suppressed_cog_saves,
 )
 
@@ -385,6 +387,40 @@ class StraySaveGuardTests(unittest.TestCase):
         with self.assertRaises(AssertionError) as caught:
             vars(module)["save_games"]({})
         self.assertIn("suppressed_cog_saves", str(caught.exception))
+
+    def test_every_module_that_keeps_turn_lines_is_named(self) -> None:
+        """
+        The Codex cog's turn-lines file (`cogs/codex/turn_log.py`) is
+        guarded the same way, by its own list: a module that starts
+        binding `save_turn_log` and is not named in `TURN_LOG_MODULES`
+        is one neither the suppression nor the guard reaches.
+        """
+        binding = {
+            path
+            for path in own_python_files(Path("cogs"))
+            if path.name != "turn_log.py" and "save_turn_log" in vars(
+                importlib.import_module(
+                    str(path.with_suffix("")).replace("/", ".")
+                )
+            )
+        }
+        named = {
+            Path(module.replace(".", "/")).with_suffix(".py")
+            for module in TURN_LOG_MODULES
+        }
+        self.assertEqual(binding, named)
+
+    def test_the_turn_log_guard_is_armed_and_put_back(self) -> None:
+        for module in TURN_LOG_MODULES:
+            with self.subTest(module=module):
+                bound = vars(importlib.import_module(module))
+                self.assertIs(bound["save_turn_log"], refuse_stray_turn_log)
+                with suppressed_cog_saves():
+                    self.assertIsNot(bound["save_turn_log"], refuse_stray_turn_log)
+                self.assertIs(bound["save_turn_log"], refuse_stray_turn_log)
+                with self.assertRaises(AssertionError) as caught:
+                    bound["save_turn_log"]({})
+                self.assertIn("codex_turn_lines.json", str(caught.exception))
 
     def test_every_mixin_that_links_is_named_in_linking_modules(self) -> None:
         """

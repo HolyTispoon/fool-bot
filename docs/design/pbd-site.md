@@ -238,8 +238,9 @@ and Discord's `**bold**` and `*italic*` become `"bold": true` and
 
 ## The log is the publisher's file, not the game's
 
-The turn's lines live in memory alone (`Codex.turn_lines`), and a finished
-turn's only in its pinned message, folded to Discord's 2000 characters. The
+The current turn's lines live in the cog's memory (`Codex.turn_lines`) and
+its own file, which holds the current turn alone, and a finished turn's
+only in its pinned message, folded to Discord's 2000 characters. The
 site needs both whole, so the publisher keeps its own record,
 `data/codex_pbd.json` (`PublishRecord`), keyed by `game_id`: per game the
 current turn's number, heading and lines, the history, the current board's
@@ -517,7 +518,12 @@ lines again, so it changes nothing on the site and writes nothing.
 
 ### The lines after a restart
 
-`Codex.turn_lines` is in memory, so a restarted process has not seen the
+`Codex.turn_lines` is read back from the cog's own file
+(`data/codex_turn_lines.json`; codex.md, "The turn's lines after a
+restart"), and where it was, the cog has seen the turn whole and nothing
+is carried: carrying the record's lines too would say them twice. What
+follows is the case where it was not -- no file yet, or one written on
+another turn -- and a restarted process has not seen the
 current turn's lines. Until it says something more of the turn, the site
 keeps the record's lines, as the gate keeps the message's text
 (`turn_text_or_none`). When it does -- an action re-armed by the

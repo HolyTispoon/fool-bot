@@ -35,12 +35,14 @@ or slows a click, and spends no Discord request. The only Discord
 requests the publisher makes are the old turns' import's: once a game,
 at startup, behind the queue.
 
-**The lines after a restart.** `Codex.turn_lines` is in memory, so a
-restarted process has not seen the current turn's lines; where it then
-says more of the turn -- an action, or `/codex resume`'s reset -- the
-site's lines are the record's for that turn followed by what this
-process has seen since, never the latter alone (`carried`), until the
-turn ends. Nothing on Discord holds them, so the record is the one copy.
+**The lines after a restart.** `Codex.turn_lines` is read back from
+the cog's own file (`cogs/codex/turn_log.py`), and where it was, the
+cog has seen the turn whole. Where it was not -- no file yet, or one
+written on another turn -- a restarted process has not seen the current
+turn's lines; where it then says more of the turn -- an action, or
+`/codex resume`'s reset -- the site's lines are the record's for that
+turn followed by what this process has seen since, never the latter
+alone (`carried`), until the turn ends.
 """
 
 from __future__ import annotations
@@ -134,7 +136,10 @@ class Publisher:
         self._reported = False
         self._closed = False
         for game_id, published in self.record.games.items():
-            if published.turn is not None:
+            # A game whose lines the cog read back from its own file
+            # (`cogs/codex/turn_log.py`) has seen the turn whole: carrying
+            # the record's lines too would say them twice.
+            if published.turn is not None and game_id not in self.cog.turn_lines:
                 self.carried[game_id] = (published.turn, list(published.lines))
                 self.head_carried[game_id] = (published.turn, list(published.head))
 

@@ -309,6 +309,34 @@ class PanelTests(TurnTestCase):
         call = await self.table.press(view, "Full log", who=self.table.waiting)
         self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
 
+    async def test_the_turns_lines_outlive_a_restart(self) -> None:
+        """The turn's lines are written to disk with the turn message
+        (`keep_turn_lines`), so after a restart **Full log** still has
+        every one, and the turn message's text and the panel's log are
+        still the turn's. A restart with no file to read them back from
+        says the log was lost."""
+        cog = self.table.cog
+        cog.turn_lines[self.game.game_id] = [f"Line {n} " + "x" * 90 for n in range(40)]
+        await cog.refresh_match_image(self.game)
+        self.table.restart()
+        cog = self.table.cog
+        self.assertEqual(cog.turn_lines[self.game.game_id][0], "Line 0 " + "x" * 90)
+        self.assertIn("Line 39 ", cog.turn_text_or_none(self.game))
+        call, _ = await self.table.panel()
+        self.assertIn(TURN_LOG_HEADING, call.last()[2].get("content") or call.last()[1][0])
+        view = TurnMessageView(cog, self.game.game_id)
+        call = await self.table.press(view, "Full log", who=self.table.waiting)
+        self.assertNothingWentWrong(call)
+        sent = [answer for answer in call.answers if answer[0] != "response.defer"]
+        whole = "\n".join((answer[2].get("content") or answer[1][0]) for answer in sent)
+        for n in range(40):
+            self.assertIn(f"Line {n} ", whole)
+        self.table.restart(lose_turn_log=True)
+        self.assertNotIn(self.game.game_id, self.table.cog.turn_lines)
+        view = TurnMessageView(self.table.cog, self.game.game_id)
+        call = await self.table.press(view, "Full log", who=self.table.waiting)
+        self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
+
     async def test_my_deck_answers_beside_the_hand_the_panel_and_the_tech_picker(self) -> None:
         """**My deck** -- on the turn message, under the other player's
         hand, on the panel, on the tech picker and its confirmation --

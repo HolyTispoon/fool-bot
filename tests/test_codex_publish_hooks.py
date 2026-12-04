@@ -70,12 +70,13 @@ class HooksTestCase(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(publisher.close)
         return publisher
 
-    async def restart(self) -> Publisher:
-        """`Table.restart` -- the turn's lines gone from memory -- and a
-        new publisher over the record as saved."""
+    async def restart(self, lose_turn_log: bool = False) -> Publisher:
+        """`Table.restart` -- the turn's lines read back from the cog's
+        file, or with `lose_turn_log` gone from memory -- and a new
+        publisher over the record as saved."""
         await self.publisher.drain()
         await self.publisher.close()
-        self.table.restart()
+        self.table.restart(lose_turn_log=lose_turn_log)
         return self.attach(PublishRecord.load(self.record_file))
 
     @property
@@ -344,11 +345,28 @@ class StartedTests(HooksTestCase):
         self.assertEqual(len(self.stored(keys.ARCHIVE_KEY)["abandoned"]), 1)
         await self.reset()
 
-    async def test_an_action_after_a_restart_adds_to_the_records_lines(self) -> None:
+    async def test_an_action_after_a_restart_says_nothing_twice(self) -> None:
+        """The cog read the turn's lines back from its file, so nothing
+        is carried from the record: the site's lines are the cog's."""
         await self.play_a_card()
         await self.settled()
         before = list(self.published.lines)
         await self.restart()
+        self.game = self.table.game
+        self.assertEqual(self.table.cog.turn_lines[self.game.game_id], before)
+        await self.play_a_card()
+        await self.settled()
+        self.assertEqual(self.published.lines, self.table.cog.turn_lines[self.game.game_id])
+        self.assertEqual(self.published.lines[:len(before)], before)
+        self.assertGreater(len(self.published.lines), len(before))
+
+    async def test_an_action_after_a_restart_adds_to_the_records_lines(self) -> None:
+        """With no turn-lines file to read back: the record's lines
+        carried, then what this process has seen."""
+        await self.play_a_card()
+        await self.settled()
+        before = list(self.published.lines)
+        await self.restart(lose_turn_log=True)
         self.game = self.table.game
         await self.play_a_card()
         await self.settled()
@@ -357,10 +375,11 @@ class StartedTests(HooksTestCase):
         self.assertEqual(self.published.lines[len(before):], self.table.cog.turn_lines[self.game.game_id])
 
     async def test_resume_after_a_restart_keeps_the_records_lines(self) -> None:
+        """With no turn-lines file to read back."""
         await self.play_a_card()
         await self.settled()
         before = list(self.published.lines)
-        await self.restart()
+        await self.restart(lose_turn_log=True)
         self.game = self.table.game
         await self.table.cog.resume.callback(self.table.cog, self.table.interaction(self.table.active))
         await self.settled()
@@ -372,16 +391,28 @@ class StartedTests(HooksTestCase):
         self.assertGreater(len(self.published.lines), len(before))
 
     async def test_an_undo_after_a_restart_goes_back_to_the_turns_head(self) -> None:
+        """With no turn-lines file to read back."""
+        await self.undo_after_a_restart(lose_turn_log=True)
+
+    async def test_an_undo_after_a_restart_with_the_lines_kept(self) -> None:
+        """With the turn's lines and head read back from the file."""
+        await self.undo_after_a_restart(lose_turn_log=False)
+
+    async def undo_after_a_restart(self, lose_turn_log: bool) -> None:
         head = list(self.published.head)
         await self.play_a_card()
         await self.settled()
-        await self.restart()
+        await self.restart(lose_turn_log=lose_turn_log)
         self.game = self.table.game
         _, view = await self.table.panel()
         view = (await self.table.press(view, "Undo")).view()
         await self.table.press(view, "To the start of my turn")
         await self.settled()
-        self.assertEqual(self.published.lines, [*head, *self.table.cog.turn_lines[self.game.game_id]])
+        seen = self.table.cog.turn_lines[self.game.game_id]
+        # Carried, the head is the record's and the rest the cog's; read
+        # back, the cog has the head itself.
+        self.assertEqual(self.published.lines, [*head, *seen] if lose_turn_log else seen)
+        self.assertEqual(self.published.lines[:len(head)], head)
         self.assertTrue(self.published.lines[-1].endswith(history.UNDONE))
 
     async def test_a_turn_ended_by_resume_is_kept_from_the_record(self) -> None:
