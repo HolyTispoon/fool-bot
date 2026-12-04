@@ -32,6 +32,7 @@ from codex.formatting import turn_heading
 from codex.game import CodexGame, GameStatus
 from codex.prompts import PendingPrompt, PromptKind, owed_step, pending_prompts
 from codex.render import preload_pictures, render_codex, render_hand
+from cogs.codex.turn_log import entries, load_turn_log, restored, save_turn_log
 from cogs.codex_helpers import CodexTokens, seat_label
 from cogs.codex_publish.config import store_from_env
 from cogs.codex_publish.publisher import Publisher
@@ -129,13 +130,18 @@ class CoreMixin:
         self.games: dict[str, CodexGame] = load_games()
         self.engine = RulesEngine()
         #: The turn's lines so far, by game id, in the model's tokens --
-        #: the turn message's text. In memory: after a restart the text
-        #: on the message stands until `/codex resume` re-posts it.
-        self.turn_lines: dict[str, list[str]] = {}
-        #: Each recent turn's first lines -- what its message said when
-        #: its main phase opened -- by game id and turn: what an undo
-        #: puts back. In memory, the last three turns, as the snapshots.
-        self.turn_heads: dict[str, dict[int, list[str]]] = {}
+        #: the turn message's text, the panels' log and **Full log** --
+        #: and each recent turn's first lines -- what its message said
+        #: when its main phase opened -- by game id and turn: what an
+        #: undo puts back, the last three turns, as the snapshots. Both
+        #: kept on disk (`keep_turn_lines`, `cogs/codex/turn_log.py`)
+        #: and read back here, so a restart does not lose them.
+        self.turn_lines: dict[str, list[str]]
+        self.turn_heads: dict[str, dict[int, list[str]]]
+        self.turn_lines, self.turn_heads = restored(self.games, load_turn_log())
+        #: What the turn-lines file was last written with, so an
+        #: unchanged memory is not written again.
+        self.turn_lines_kept: dict = entries(self.games, self.turn_lines, self.turn_heads)
         #: The board last drawn, by game id: what it was drawn from
         #: (`board_key`) and its bytes, so a position unchanged is not
         #: drawn again (`render_match_png`).
@@ -412,8 +418,9 @@ class CoreMixin:
         line it has said, nothing folded, as as many messages as
         Discord's 2000 characters need -- what the turn message and the
         panel fold into "and n more" to stay within one. A line longer
-        than a message is cut across two. Empty where this process has
-        not seen the turn's lines (after a restart).
+        than a message is cut across two. Empty where the cog has no
+        lines for the turn: a restart with no turn-lines file to read
+        them back from (`cogs/codex/turn_log.py`).
         """
         lines = self.turn_lines.get(game.game_id)
         if not lines:
@@ -467,6 +474,17 @@ class CoreMixin:
             return None
         return self.turn_text(game)
 
+    def keep_turn_lines(self) -> None:
+        """Write the turns' lines and heads to disk where they changed
+        since the last write -- called wherever the turn message is
+        written (`refresh_match_image`, `post_turn_message`) and a head
+        is noted, the points every change to them reaches."""
+        kept = entries(self.games, self.turn_lines, self.turn_heads)
+        if kept == self.turn_lines_kept:
+            return
+        self.turn_lines_kept = kept
+        save_turn_log(kept)
+
     def note_lines(self, game: CodexGame, result: GameResult) -> None:
         if result.lines:
             self.turn_lines.setdefault(game.game_id, []).extend(result.lines)
@@ -481,5 +499,6 @@ class CoreMixin:
         heads[match.turn] = list(self.turn_lines.get(game.game_id, []))
         for turn in sorted(heads)[:-3]:
             del heads[turn]
+        self.keep_turn_lines()
         if self.publisher is not None:
             self.publisher.head_noted(game, match)

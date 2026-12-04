@@ -116,6 +116,7 @@ class PresentationMixin:
         """**The one forwarder** over the turn message's write gate: an
         edit in place, after an action, an undo of the turn, or **Swap
         view** -- and the site's current turn with it."""
+        self.keep_turn_lines()
         if self.publisher is not None:
             self.publisher.current(game, board=png)
         channel = self.bot.get_channel(game.channel_id) if game.channel_id else None
@@ -400,6 +401,7 @@ class PresentationMixin:
         handed to the gate after (`BoardRefresher.posted`) as the board
         it keeps. The record's new ids are saved through the service.
         """
+        self.keep_turn_lines()
         if match is None:
             match = self.service.load(game)
         if ping is None:

@@ -57,13 +57,24 @@ SAVING_SERVICE_MODULES = (
 )
 
 
+# The Codex cog's file of each turn's lines (`cogs/codex/turn_log.py`),
+# written through `Codex.keep_turn_lines` wherever the turn message is.
+# Not a games file, so its own name: every Codex cog test that plays a
+# turn reaches it, and would write data/codex_turn_lines.json.
+TURN_LOG_MODULES = (
+    "cogs.codex.core",
+)
+
+
 @contextlib.contextmanager
 def suppressed_cog_saves():
     """Keep every cog mixin's `save_games`, and the service's, off the
-    disk."""
+    disk -- and the Codex cog's turn lines."""
     with contextlib.ExitStack() as stack:
         for module in (*SAVING_COG_MODULES, *SAVING_SERVICE_MODULES):
             stack.enter_context(mock.patch(f"{module}.save_games"))
+        for module in TURN_LOG_MODULES:
+            stack.enter_context(mock.patch(f"{module}.save_turn_log"))
         yield
 
 
@@ -159,6 +170,10 @@ def guard_stray_saves() -> None:
     for module in SAVING_MODULES:
         setattr(
             importlib.import_module(module), "save_games", refuse_stray_save,
+        )
+    for module in TURN_LOG_MODULES:
+        setattr(
+            importlib.import_module(module), "save_turn_log", refuse_stray_save,
         )
 
 

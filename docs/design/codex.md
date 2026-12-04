@@ -2417,9 +2417,45 @@ else the bot shows is ephemeral.
 - **The turn's lines are held in memory**, by game, in the model's
   tokens, and rendered at the door (`CodexTokens`: `{player:n}` the
   seat's name, `{card:slug}` and `{hero:slug}` in bold, the hero's emoji
-  where uploaded). After a restart the message's text stands as it was
+  where uploaded) -- **and kept on disk**, so a restart reads them back
+  ("The turn's lines after a restart", below). Where it has none for
+  the turn -- no file to read -- the message's text stands as it was
   until `/codex resume` re-posts the table; the gate leaves the text
   alone (`text_for` answers `None`) where it has not seen the lines.
+
+### The turn's lines after a restart
+
+The turn's lines and each recent turn's first lines (`turn_lines`,
+`turn_heads`) are everything the turn message's text, the panel's log,
+**Full log** and a repost are made of, and nothing in the save holds
+them: the journal records actions, not what they said, and a turn's
+opening lines are said before its snapshot. Held in memory alone, they
+were lost on every restart -- every deploy -- and **Full log** answered
+"lost" for the rest of the turn (the author, 2026-12-04: "Full log
+button for codex doesn't work if the bot restarted").
+
+So the cog keeps them in a file of its own, `data/codex_turn_lines.json`
+(`cogs/codex/turn_log.py`), and reads it back as it is built.
+`keep_turn_lines` writes it wherever the turn message is written --
+`refresh_match_image`, `post_turn_message` -- and where a turn's head is
+noted, the points every change to the lines reaches before anyone
+sees it; it writes only where the memory changed since the last write.
+A game's lines are kept with the match's `turn` as saved when they were
+written, and read back only where the match is still on that turn, so a
+restart that came between a turn's end and its next message does not
+hand the next turn the last one's lines. Only games being played are
+kept.
+
+It is not the games file, for the reasons the publisher's record is not
+(docs/design/pbd-site.md, "The log is the publisher's file, not the
+game's"): the save format is the contract and a log is not the game.
+And it is not the publisher's record, which exists only on the checkout
+that publishes. A write is a temporary file renamed over the real one
+and never raises; a failure is a WARNING, not an ERROR, since it loses
+a log and not a game. Where the publisher carried the record's lines
+across a restart (pbd-site.md, "The lines after a restart"), it carries
+none for a game whose lines the cog read back, or the site would say
+them twice.
 
 ## Hidden information on Discord: the ephemeral shape, as tried
 
@@ -2675,8 +2711,9 @@ ends." and **Lock patrol**).
   door, and public, so nothing hidden moves. Past Discord's 2000
   characters the earliest fold into "*and n more*" as on the turn
   message, and the panel's own words are never cut; where this process
-  has not seen the turn's lines (after a restart, until `/codex
-  resume`), or the turn has said nothing, there is no log. A panel is
+  has no lines for the turn (a restart with no file to read them back
+  from, until `/codex resume`), or the turn has said nothing, there is
+  no log. A panel is
   edited only when its own player clicks, so its log stands as of
   their last click while the other player acts.
 - **Nothing folded is lost: Full log.** The turn message and the
@@ -2693,8 +2730,10 @@ ends." and **Lock patrol**).
   taken was a button over posting every long turn automatically:
   every message it posts spends the channel's bucket, so it spends
   only when somebody asks, either player or a helper, and once a
-  press. No mention in either pings. The lines are this process's
-  memory, so after a restart it says the log was lost; a finished
+  press. No mention in either pings. The lines are the cog's memory,
+  kept on disk ("The turn's lines after a restart"), so a restart does
+  not lose them; only where there was no file to read them back from
+  does it say the log was lost. A finished
   turn's message stands without buttons, so the log is always the
   current turn's.
 - **A panel is always drawn as an answer to something.** The author
@@ -3185,14 +3224,16 @@ more*", since the board carries the position.
   rendered once and uploaded twice. The start message a turn's main
   phase opens under (above) is made the same way: its last edit under
   the lock, the gate forgotten, the turn message's post after.
-- **What the cog remembers**, in memory only: the turn's lines, and
+- **What the cog remembers**, in memory and in its turn-lines file
+  ("The turn's lines after a restart"): the turn's lines, and
   each recent turn's *first lines* -- what its message said when it
   first went up, before the turn's snapshot: the ready phase's lines
   where the turn owed no tech, nothing where it waited on its tech,
   since the tech answer's lines are the journal's then -- which is what
-  an undo puts back above what it says. After a restart
-  neither is known: the gate leaves the message's text alone until the
-  turn ends or `/codex resume` re-posts the table. And the board pinned
+  an undo puts back above what it says. After a restart both are read
+  back; where there was no file, neither is known, and the gate leaves
+  the message's text alone until the turn ends or `/codex resume`
+  re-posts the table. And the board pinned
   at the current turn's start (`turn_start_boards`), which the turn's
   history entry on the site carries when it ends; after a restart it is
   drawn again off the model -- `GameService.turn_opening`, the turn's
@@ -3445,8 +3486,8 @@ pinged"): the message it deletes is the one whose post pinged them, and
 a mention in a deleted message is lost -- kime, in a free-for-all, was
 never pinged for their turn after another player pressed Show board.
 Like `/codex resume`'s, a repost
-after a restart, before this process has seen the turn's lines,
-carries the heading alone.
+after a restart with no turn-lines file to read back, before this
+process has seen the turn's lines, carries the heading alone.
 
 ### Corrections by hand
 
