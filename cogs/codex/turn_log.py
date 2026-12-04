@@ -23,7 +23,9 @@ match is still on that turn: lines written before a turn's end that the
 restart came between are not the next turn's. Only games being played
 are kept. Like a games file, a write is a temporary file renamed over
 the real one and **never raises**; a failure is a WARNING, since what it
-loses is a log, not a game.
+loses is a log, not a game -- the first of a run alone, the ones behind
+it the same fact once a click, so they stay at INFO, as a games file's
+do (`gamekit.storage.save_games`).
 """
 
 from __future__ import annotations
@@ -39,6 +41,10 @@ from gamekit.storage import DATA_FOLDER
 LOGGER = logging.getLogger(__name__)
 
 TURN_LOG_FILE = DATA_FOLDER / "codex_turn_lines.json"
+
+# The files whose last write failed: only the first failure of a run is
+# worth a WARNING.
+_save_failing: set[Path] = set()
 
 
 def entries(games: Mapping[str, CodexGame], lines: Mapping[str, list[str]],
@@ -112,4 +118,12 @@ def save_turn_log(kept: Mapping[str, dict], path: Optional[Path] = None) -> None
             json.dump(kept, file, indent=1)
         temporary.replace(path)
     except OSError as error:
-        LOGGER.warning("Could not save the Codex turns' lines to %s: %s", path, error)
+        if path in _save_failing:
+            LOGGER.info("Still could not save the Codex turns' lines: %s", error)
+        else:
+            LOGGER.warning("Could not save the Codex turns' lines to %s: %s", path, error)
+        _save_failing.add(path)
+        return
+    if path in _save_failing:
+        LOGGER.info("Saving the Codex turns' lines to %s again.", path)
+        _save_failing.discard(path)

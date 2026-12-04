@@ -61,11 +61,25 @@ class TurnLogTests(unittest.TestCase):
                 self.assertEqual(load_turn_log(path), {})
 
     def test_a_write_that_fails_does_not_raise(self) -> None:
+        """Nor warns again on every click: the first failure of a run
+        is a WARNING, the ones behind it INFO, and a write that
+        succeeds again says so."""
         with tempfile.TemporaryDirectory() as folder:
             blocked = Path(folder) / "file"
             blocked.write_text("", encoding="utf-8")
-            with self.assertLogs("cogs.codex.turn_log", "WARNING"):
-                save_turn_log({}, blocked / "codex_turn_lines.json")
+            path = blocked / "codex_turn_lines.json"
+            with self.assertLogs("cogs.codex.turn_log", "INFO") as logs:
+                save_turn_log({}, path)
+                save_turn_log({}, path)
+            self.assertEqual([record.levelname for record in logs.records], ["WARNING", "INFO"])
+            blocked.unlink()
+            blocked.mkdir()
+            with self.assertLogs("cogs.codex.turn_log", "INFO") as logs:
+                save_turn_log({}, path)
+                save_turn_log({}, path)
+            self.assertEqual(len(logs.records), 1)
+            self.assertIn("again", logs.records[0].getMessage())
+            self.assertEqual(load_turn_log(path), {})
 
 
 if __name__ == "__main__":

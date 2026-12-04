@@ -137,6 +137,15 @@ def refuse_stray_save(*args, **kwargs):
     )
 
 
+def refuse_stray_turn_log(*args, **kwargs):
+    raise StraySaveError(
+        "This test reached the Codex cog's real save_turn_log and would "
+        "have written data/codex_turn_lines.json. Wrap the call in "
+        "suppressed_cog_saves() from tests/save_patches.py, which reaches "
+        "it, or build the cog through codex_cog_fakes.Table."
+    )
+
+
 def guard_stray_saves() -> None:
     """
     Make a forgotten suppression fail the test that forgot it.
@@ -173,7 +182,7 @@ def guard_stray_saves() -> None:
         )
     for module in TURN_LOG_MODULES:
         setattr(
-            importlib.import_module(module), "save_turn_log", refuse_stray_save,
+            importlib.import_module(module), "save_turn_log", refuse_stray_turn_log,
         )
 
 

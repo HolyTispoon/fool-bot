@@ -2452,7 +2452,13 @@ game's"): the save format is the contract and a log is not the game.
 And it is not the publisher's record, which exists only on the checkout
 that publishes. A write is a temporary file renamed over the real one
 and never raises; a failure is a WARNING, not an ERROR, since it loses
-a log and not a game. Where the publisher carried the record's lines
+a log and not a game -- and only the first of a run: the ones behind it
+are the same fact once a click, so they stay at INFO, and a write that
+succeeds again says so, as a games file's do. Tests suppress the write
+through `suppressed_cog_saves` and are guarded against forgetting to by
+`save_patches.TURN_LOG_MODULES`, a list of its own that
+`test_d12ball_package_shape.py` holds to every module binding
+`save_turn_log`. Where the publisher carried the record's lines
 across a restart (pbd-site.md, "The lines after a restart"), it carries
 none for a game whose lines the cog read back, or the site would say
 them twice.
