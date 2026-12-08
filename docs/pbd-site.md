@@ -230,10 +230,19 @@ From Cloudflare's R2 pricing page, read on 2026-10-16
 
 | | Free each month | Past that |
 | --- | --- | --- |
-| Storage | 10 GB | $0.015 per GB-month |
+| Storage | 10 GB | $0.015 per GB-month; $0.0185 from 2027 (below) |
 | Writes (Class A) | 1 million | $4.50 per million |
 | Reads (Class B) | 10 million | $0.36 per million |
 | Downloads (egress) | free | free |
+
+**Storage past the free 10 GB goes up to $0.0185 per GB-month in 2027**
+(Cloudflare's notice to the account, 2026-12-08): from 2027-03-15 for a
+pay-as-you-go subscription started before 2027-01-01, and from the
+start for one taken on or after it. Every other rate
+above is unchanged and egress stays free. The notice measured the
+account at 0.365 GB on 2026-12-01, which costs nothing either way, and
+the offload (docs/design/pbd-site.md, "The free plan") keeps the bucket
+under 8 GB, so the price only matters if that is ever lifted.
 
 The Pages project and its `pages.dev` address are free; no domain is
 bought and no tunnel is used. **The Function is the one other quota.**
@@ -265,7 +274,7 @@ page, read 2026-10-16 when step 2 was built).
 Writes are two or three per action, so a game is roughly a thousand to
 fifteen hundred. An open game page reads `live.json` 240 times an hour.
 All of it should cost nothing; storage past the free 10 GB is $0.15 a
-month per 10 GB.
+month per 10 GB, $0.185 from 2027-03-15.
 
 **Not confirmed:** whether Cloudflare asks for a payment method before
 R2 can be turned on. It is believed to, charging only past the free
