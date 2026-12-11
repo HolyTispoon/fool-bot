@@ -790,6 +790,20 @@ class RecordTests(unittest.TestCase):
             game.take_seat(3, "three")
         self.assertEqual(TnpGame.from_dict(json.loads(json.dumps(game.to_dict()))).to_dict(), game.to_dict())
 
+    def test_a_seated_person_moves_to_the_free_seat(self) -> None:
+        game = TnpGame(game_id="g")
+        game.take_seat(1, "one", "blue")
+        self.assertEqual(game.take_seat(1, "one", "green"), "green")
+        self.assertEqual(game.seats_of(1), ("green",))
+        self.assertIsNone(game.seats["blue"]["id"])
+        with self.assertRaises(RuleRefusal):
+            game.take_seat(1, "one", "green")
+        game.take_seat(2, "two", "blue")
+        with self.assertRaises(RuleRefusal):
+            game.take_seat(1, "one", "blue")
+        self.assertEqual(game.seats_of(1), ("green",))
+        self.assertEqual(game.seats_of(2), ("blue",))
+
     def test_a_test_game_seats_one_person_twice(self) -> None:
         game = TnpGame(game_id="g", test_game=True)
         game.take_seat(1, "one")

@@ -158,12 +158,14 @@ class TnpGame:
 
     def take_seat(self, user_id: int, user_name: Optional[str], seat: Optional[str] = None) -> str:
         """Sit down -- in `seat`, or the first one free. A person holds
-        one seat, except in a test game. Returns the seat taken."""
+        one seat, except in a test game, so a seated person who names
+        the other seat, free, moves to it. Returns the seat taken."""
         self._in_lobby()
         if seat is not None and seat not in SEAT_NAMES:
             raise RuleRefusal("The seats are Blue and Green.")
-        if not self.test_game and self.seat_of(user_id) is not None:
-            raise RuleRefusal("You already hold a seat in this game.")
+        held = None if self.test_game else self.seat_of(user_id)
+        if held is not None and (seat is None or seat == held):
+            raise RuleRefusal(f"You already hold the {held.title()} seat.")
         free = [one for one in SEAT_NAMES if self.seats[one]["id"] is None]
         if seat is None:
             if not free:
@@ -171,6 +173,8 @@ class TnpGame:
             seat = free[0]
         elif self.seats[seat]["id"] is not None:
             raise RuleRefusal(f"The {seat.title()} seat is taken.")
+        if held is not None:
+            self.seats[held] = {"id": None, "name": None}
         self.seats[seat] = {"id": user_id, "name": user_name}
         return seat
 
