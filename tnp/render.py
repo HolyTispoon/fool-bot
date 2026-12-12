@@ -52,6 +52,7 @@ from tnp.briefs import (
 )
 from tnp.catalog import Area, Catalog, Rating, Unit, UnitType
 from tnp.formatting import TRAIT_NAMES
+from tnp import tokens as marks
 
 #: D12 Ball's bundled fonts, read by absolute path and never copied
 #: (CLAUDE.md, "Rendering").
@@ -875,7 +876,10 @@ def render_deployment(catalog: Catalog, brief: DeploymentBrief) -> bytes:
     strip_rows = max(1, -(-len(left_units) // count))
     header = 96
     strip_top = header + row_h + 36
-    height = strip_top + 56 + strip_rows * (DEPLOY_TILE_H + DEPLOY_TILE_GAP) + (48 if brief.queued else 0) + DEPLOY_PAD
+    content = strip_top + 56 + strip_rows * (DEPLOY_TILE_H + DEPLOY_TILE_GAP) + (48 if brief.queued else 0)
+    guide = _guide_rows(catalog, brief.guide, DEPLOY_WIDTH - 2 * DEPLOY_PAD)
+    guide_h = (GUIDE_TITLE + sum(GUIDE_LINE * len(rows) + GUIDE_GAP for rows in guide)) if guide else 0
+    height = content + guide_h + DEPLOY_PAD
     image = Image.new("RGB", (DEPLOY_WIDTH, round(height)), WHITE)
     draw = ImageDraw.Draw(image)
     colours = SEAT_COLOURS[brief.seat]
@@ -894,10 +898,72 @@ def render_deployment(catalog: Catalog, brief: DeploymentBrief) -> bytes:
                      (x, y + row * (DEPLOY_TILE_H + DEPLOY_TILE_GAP), x + col, y + row * (DEPLOY_TILE_H + DEPLOY_TILE_GAP) + DEPLOY_TILE_H))
     if brief.queued:
         words = ", ".join(f"{n} {catalog.name(slug)}" for slug, n in brief.queued.items())
-        draw.text((DEPLOY_PAD, height - DEPLOY_PAD - 20),
+        draw.text((DEPLOY_PAD, content - 20),
                   _fit(f"Queued this turn, deployable next turn: {words}", font(24, bold=False), DEPLOY_WIDTH - 2 * DEPLOY_PAD),
                   font=font(24, bold=False), fill=SOFT_INK, anchor="lm")
+    if guide:
+        _draw_guide(draw, guide, content)
     return _png(image)
+
+
+#: The guide under the attack board: its title's height, a row's, and
+#: the space after each line.
+GUIDE_TITLE = 70
+GUIDE_LINE = 40
+GUIDE_GAP = 10
+GUIDE_SIZE = 28
+
+
+def _guide_words(text: str, catalog: Catalog) -> str:
+    """A guide line's tokens in words, a territory as the board above
+    it names one ("Territory 9")."""
+    def resolve(kind: str, arguments: tuple[str, ...]):
+        if kind == "area":
+            return _area_words(catalog, arguments[0])
+        return marks.words(kind, arguments, catalog)
+
+    return marks.render(text, resolve)
+
+
+def _guide_rows(catalog: Catalog, guide, width: float) -> list[list[tuple[str, bool]]]:
+    """Each line of the guide as its rows, each row its runs of text and
+    whether each is bold: the head bold, its words wrapped after it."""
+    bold, regular = font(GUIDE_SIZE), font(GUIDE_SIZE, bold=False)
+    lines = []
+    for head, words in guide:
+        head = _guide_words(head, catalog)
+        indent = bold.getlength(head + "  ")
+        rows, row = [[(head + "  ", True), ("", False)]], ""
+        room = width - indent
+        # A citation stays on one row: "TNP" and its section never part.
+        for word in _guide_words(words, catalog).replace("TNP ", "TNP\u00a0").split(" "):
+            trial = f"{row} {word}".strip()
+            if row and regular.getlength(trial) > room:
+                rows[-1][-1] = (row, False)
+                rows.append([("", False)])
+                row, room = word, width
+            else:
+                row = trial
+        rows[-1][-1] = (row, False)
+        lines.append(rows)
+    return lines
+
+
+def _draw_guide(draw: ImageDraw.ImageDraw, guide, top: float) -> None:
+    """How deployment works, under the attack board: a rule, a title,
+    then a line each."""
+    draw.line((DEPLOY_PAD, top + 4, DEPLOY_WIDTH - DEPLOY_PAD, top + 4), fill=RULE, width=2)
+    draw.text((DEPLOY_PAD, top + 40), "How deployment works", font=font(34), fill=INK, anchor="lm")
+    y = top + GUIDE_TITLE
+    for rows in guide:
+        for row in rows:
+            x = DEPLOY_PAD
+            for text, bold in row:
+                face = font(GUIDE_SIZE, bold=bold)
+                draw.text((x, y + GUIDE_LINE / 2), text, font=face, fill=INK if bold else SOFT_INK, anchor="lm")
+                x += face.getlength(text)
+            y += GUIDE_LINE
+        y += GUIDE_GAP
 
 
 def render_spots(catalog: Catalog, brief: SpotsBrief) -> bytes:

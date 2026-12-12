@@ -766,16 +766,21 @@ with the seat by its colour and no player's name, since the reader is
 that player (the author, 2026-12-12): the picture shows the plan and the
 buttons what may be built, placed and deployed, so the plan, the offer
 and the step's hints written out again were a wall of text over them.
-**② Deployment** adds how its spots work (`tnp.formatting.deployment_guide`,
-the author, 2026-12-12: "instructions guiding what can be done in
-deployment"): the seat's attack spots and the order March resolves them
-in -- spot C said to open with Command and Control CPU where the seat
-lacks it -- the path a ground unit needs and the air units that need
-none, a neutral territory against a held one, the defense spots and
-the base's with the units that go only there, and the one spot a
-territory goes into, each citing its section. These are the rules'
-words, so they are the model's, off the plan's options; the picture
-and the buttons carry no rule. The advanced game's hand is still said
+**The attack board says how deployment works**, under the units at
+the base (the author, 2026-12-12: "instructions guiding what can be
+done in deployment", and "on the board not in the discord message"):
+the seat's attack spots and the order March resolves them in -- spot C
+said to open with Command and Control CPU where the seat lacks it --
+the path a ground unit needs and the air units that need none, a
+neutral territory against a held one, the defense spots, a stranded
+territory's where there is one, the base's with the units that go only
+there, and the one spot a territory goes into, each citing its
+section. The words are the model's (`tnp.formatting.deployment_guide`,
+a head and its words a line, tokens intact), carried on
+`DeploymentBrief.guide` from what `deployment_brief` already reads, and
+`render_deployment` draws them, a territory as the board above names
+one. On the picture rather than the panel, so the panel stays two
+lines and the guide sits beside the spots it explains. The advanced game's hand is still said
 (`cards_lines`), no picture showing it. A trade's words are `tnp.formatting`'s `trade_lines`, off
 its options: the saved trade and what it gains (`TradeOptions.gains`).
 `PlanOptions.cost` stays on the options, which no Discord word reads

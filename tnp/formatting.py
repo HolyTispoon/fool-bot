@@ -226,51 +226,50 @@ def _cost_words(cost: Mapping[str, int]) -> str:
     return cost_text(Cost(int(cost.get("materials", 0)), int(cost.get("gold", 0))))
 
 
-def deployment_guide(options) -> list[str]:
+def _listed(names: Sequence[str]) -> str:
+    """"A", "A and B", "A, B and C"."""
+    names = list(names)
+    return " and ".join(([", ".join(names[:-1])] if len(names) > 1 else []) + names[-1:])
+
+
+def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequence[str] = (),
+                     base_only: Sequence[str] = ()) -> tuple[tuple[str, str], ...]:
     """
-    What the Deployment step lets a seat do, in words, under its attack
-    board (TNP 2.5, 5.3 to 5.6): the attack spots it has and the order
-    March resolves them in, the path a ground unit needs and the air
-    units that need none, what an attack on a neutral or a held
-    territory does, the three defense spots and the base's, and the one
-    spot a territory may go into. Off a plan prompt's options, so a
-    seat with Command and Control CPU reads its spot C.
+    What the Deployment step lets a seat do, as its attack board says it
+    (TNP 2.5, 5.3 to 5.6): a head and its words a line -- the attack
+    spots the seat has and the order March resolves them in, spot C said
+    to open with Command and Control CPU where the seat lacks it; the
+    path a ground unit needs and the air units that need none; a neutral
+    territory against a held one; the defense spots and the base's, with
+    the units that go only there; and the one spot a territory goes into.
     """
-    spots = list(options.spots)
-    named = " and ".join(([", ".join(spots[:-1])] if len(spots) > 1 else []) + spots[-1:])
-    order = ", then ".join(f"every {one}" for one in spots)
-    attack = (f"- **Attack {named}**: one attack each, on a territory or the other base. Pick the spot, "
-              f"its target from the menu, then its units. March resolves {order} (TNP 5.4).")
+    spots = list(spots)
+    attack = (f"One attack each, on a territory or the other base: pick the spot, its target, then its "
+              f"units. March resolves {', then '.join(f'every {one}' for one in spots)}.")
     if "C" not in spots:
-        attack += " Spot C opens once your base has Command and Control CPU (TNP 2.5)."
-    lines = [
-        "**② Deployment**: put units from your base into spots. Nobody sees any of it until March (TNP 5.3).",
-        attack,
-        "- **Ground units need a path** of territories you hold from your base to the target when the "
-        "attack resolves. A target marked \"No current path\" can still be reached if an earlier attack "
-        "takes the territory between; without a path then, the ground units go back to base. "
-        "**Air units attack anywhere** (TNP 5.3).",
-        "- A **neutral** territory nobody else attacks is taken by one of your ground units; air units "
-        "alone take nothing (TNP 5.5). A territory the other seat **holds**, or one you both attack, "
-        "is a battle (TNP 5.6).",
-        f"- **Defense 1 to {options.defense_spots}**: defend up to {options.defense_spots} territories you "
-        "hold that are joined to your base. Your units there fight whoever attacks it this turn; the "
-        "territories you leave out go undefended (TNP 2.5).",
+        attack += " Spot C opens once your base has Command and Control CPU."
+    guide = [
+        (f"Attack {_listed(spots)}", attack + " (TNP 2.5, 5.4)"),
+        ("Ground units need a path", "of territories you hold from your base to the target when the attack "
+         "resolves. A target with no current path can still be reached if an earlier attack takes the "
+         "territory between; without a path then, the ground units go back to base. (TNP 5.3)"),
+        ("Air units attack anywhere", "with no path needed, but alone they take no territory. (TNP 5.3, 5.5)"),
+        ("Neutral or held", "A neutral territory nobody else attacks is taken by one of your ground units. "
+         "A territory the other seat holds, or one you both attack, is a battle. (TNP 5.5, 5.6)"),
+        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you hold that are "
+         "joined to your base; your units there fight whoever attacks it this turn. The rest go "
+         "undefended. (TNP 2.5)"),
     ]
-    if options.stranded:
-        lines.append(
-            "- Stranded units keep a defense spot in " + ", ".join(tokens.area(area) for area in options.stranded)
-            + " and cannot be deployed (TNP 5.7)."
-        )
-    base = "- **Base defense**: your base's own spot"
-    if options.base_only:
-        names = [tokens.unit(slug) for slug in options.base_only]
-        listed = " and ".join(([", ".join(names[:-1])] if len(names) > 1 else []) + names[-1:])
-        base += f"; {listed} units go only here (TNP 7)"
-    lines.append(base + ".")
-    lines.append("- A territory goes into one spot a turn: you neither attack it from two spots nor attack "
-                 "and defend it (TNP 2.5).")
-    return lines
+    if stranded:
+        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} keep "
+                      "a defense spot and cannot be deployed. (TNP 5.7)"))
+    base = "Your base's own spot."
+    if base_only:
+        base += f" {_listed([tokens.unit(slug) for slug in base_only])} units go only here."
+    guide.append(("Base defense", base + " (TNP 7)"))
+    guide.append(("One spot a territory", "You neither attack a territory from two spots nor attack and "
+                  "defend it. Nobody sees any of your deployment until March. (TNP 2.5, 5.3)"))
+    return tuple(guide)
 
 
 def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int],

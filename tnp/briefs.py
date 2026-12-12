@@ -227,6 +227,9 @@ class DeploymentBrief:
     queued: Mapping[str, int] = field(default_factory=dict)
     picked: Optional[str] = None
     caption: str = ""
+    #: How deployment works, a head and its words a line, tokens intact
+    #: (`tnp.formatting.deployment_guide`).
+    guide: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -247,9 +250,11 @@ def deployment_brief(engine: "RulesEngine", match: "MatchState", seat: str,
     seat's alone** (TNP 5.3): its attack spots with their targets, who
     holds each and whether a ground unit has a path there now, its
     defended territories in number order as defense spots 1 to 3, its
-    base's spot, and what is left at the base.
+    base's spot, and what is left at the base; and under it how
+    deployment works, for the spots this seat has.
     """
     from tnp.components import DEFENSE_SPOTS
+    from tnp.formatting import deployment_guide
     from tnp.turn import area_order, attack_spots, base_of, deployed, has_path, normal_plan, stranded_areas
 
     state = match.seat(seat)
@@ -285,6 +290,10 @@ def deployment_brief(engine: "RulesEngine", match: "MatchState", seat: str,
         seat=seat, attacks=tuple(attacks), defenses=tuple(defenses), base=base,
         at_base=at_base, queued={slug: count for slug, count in plan["build"].items() if count},
         picked=picked, caption=caption,
+        guide=deployment_guide(
+            [one.spot for one in attacks], DEFENSE_SPOTS, stranded_areas(match, seat),
+            [slug for slug in engine.catalog.units if engine.has_trait(slug, "base_defense")],
+        ),
     )
 
 

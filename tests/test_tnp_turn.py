@@ -15,7 +15,7 @@ import logging
 import random
 import tempfile
 import unittest
-from dataclasses import fields, replace
+from dataclasses import fields
 from pathlib import Path
 
 from gamesaves.tnp import storage
@@ -326,18 +326,20 @@ class PlanCheckTests(unittest.TestCase):
         self.assertNotIsInstance(run, driver.Refusal, getattr(run, "reason", ""))
         self.refused({"defense": {**three, fourth: {"mercenary": 1}}}, "TNP 2.5")
 
-    def test_the_deployment_guide_follows_the_seat_s_spots(self) -> None:
-        """Spot C is named where the seat has it, and said to open with
-        Command and Control CPU where it has not (TNP 2.5)."""
-        options = prompt_for(self.engine, self.game, self.match, "blue").options
-        two = "\n".join(formatting.deployment_guide(options))
-        self.assertIn("**Attack A and B**", two)
-        self.assertIn("March resolves every A, then every B (TNP 5.4)", two)
-        self.assertIn("Spot C opens once", two)
-        three = "\n".join(formatting.deployment_guide(replace(options, spots=("A", "B", "C"))))
-        self.assertIn("**Attack A, B and C**", three)
-        self.assertIn("every A, then every B, then every C", three)
-        self.assertNotIn("Spot C opens", three)
+    def test_the_attack_board_says_how_deployment_works_for_its_spots(self) -> None:
+        """The guide under the attack board follows the seat's spots:
+        spot C named where the seat has it, and said to open with Command
+        and Control CPU where it has not (TNP 2.5)."""
+        guide = dict(deployment_brief(self.engine, self.match, "blue").guide)
+        self.assertIn("March resolves every A, then every B.", guide["Attack A and B"])
+        self.assertIn("Spot C opens once your base has Command and Control CPU.", guide["Attack A and B"])
+        self.assertIn("Defense 1 to 3", guide)
+        self.assertNotIn("Stranded", guide)
+        self.assertIn("{unit:smart_mines}", guide["Base defense"])
+        three = dict(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
+        self.assertIn("every A, then every B, then every C", three["Attack A, B and C"])
+        self.assertNotIn("Spot C opens", three["Attack A, B and C"])
+        self.assertIn("{area:9}", three["Stranded"])
 
     def test_one_card_a_territory(self) -> None:
         """A territory goes into one spot a turn: never two attacks, nor an

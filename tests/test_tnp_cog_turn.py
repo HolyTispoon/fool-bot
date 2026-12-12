@@ -219,19 +219,12 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plan["build"], {"worker": 2})
         self.assertEqual(plan["attacks"]["A"], {"target": "14", "units": {"worker": 3, "mercenary": 1}})
         self.assertEqual(plan["attacks"]["B"], {"target": "13", "units": {"mercenary": 1}})
-        # The panel's words are its heading and pool, and in Deployment
-        # how its spots work: the picture shows the plan.
-        text = call.text()
-        self.assertTrue(text.startswith(
+        # The panel's words are its heading and pool alone: the attack
+        # board shows the plan, and how deployment works under it.
+        self.assertEqual(call.text(), (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems.\n"
-            "**② Deployment**: "
-        ), text)
-        self.assertIn("- **Attack A and B**: ", text)
-        self.assertIn("Spot C opens once your base has Command and Control CPU", text)
-        self.assertIn("- **Defense 1 to 3**: ", text)
-        self.assertIn("Smart Mines, Rocket Launcher and Laser Cannon units go only here", text)
-        self.assertNotIn("Your plan", text)
+            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+        ))
         # Every change was answered by the panel redrawn in place, its
         # picture with it -- in Deployment, the seat's attack board: the
         # channel heard nothing of it.

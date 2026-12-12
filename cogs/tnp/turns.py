@@ -40,7 +40,7 @@ from tnp import tokens
 from tnp.briefs import board_brief, deployment_brief, map_brief, spots_brief
 from tnp.catalog import Cost
 from tnp.formatting import (
-    battle_heading, board_caption, card_trade_lines, cards_lines, cost_text, deployment_guide, map_caption,
+    battle_heading, board_caption, card_trade_lines, cards_lines, cost_text, map_caption,
     phase_heading, plan_summary_lines, pool_text, token_text, trade_lines,
 )
 from tnp.flow.result import FollowOnStep
@@ -262,13 +262,10 @@ class TurnMixin:
             return "\n".join(lines)
         if prompt.kind is PromptKind.PLAN:
             # The heading and the pool: the picture shows the plan and
-            # the buttons what may be built, placed and deployed. The
-            # Deployment step says how its spots work, and the advanced
-            # game's hand is said, since no picture shows it.
-            said = cards_lines(prompt.options)
-            if state.step == DEPLOYMENT:
-                said = deployment_guide(prompt.options) + said
-            lines += [self.render_text(line, game) for line in said]
+            # the buttons what may be built, placed and deployed, and
+            # the attack board how deployment works. The advanced game's
+            # hand is said, since no picture shows it.
+            lines += [self.render_text(line, game) for line in cards_lines(prompt.options)]
             return fit("\n".join(lines))
         lines.append(self.render_text(prompt.ask, game))
         said: list[str] = []
