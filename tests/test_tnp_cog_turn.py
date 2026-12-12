@@ -203,6 +203,14 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self) -> None:
         self.turn.close()
 
+    async def test_infrastructure_says_the_heading_and_pool_alone(self) -> None:
+        view, _ = await self.turn.my_board("blue")
+        view, call = await self.turn.build(view, "worker", 2)
+        self.assertEqual(call.text(), (
+            "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
+            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+        ))
+
     async def test_a_plan_is_saved_click_by_click_on_the_seat_s_own_panel(self) -> None:
         turn = self.turn
         view, call = await plan_blue(turn)
@@ -211,9 +219,12 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plan["build"], {"worker": 2})
         self.assertEqual(plan["attacks"]["A"], {"target": "14", "units": {"worker": 3, "mercenary": 1}})
         self.assertEqual(plan["attacks"]["B"], {"target": "13", "units": {"mercenary": 1}})
-        text = call.text()
-        self.assertIn("Attack A: 3 Worker, 1 Mercenary at area 14.", text)
-        self.assertIn("It costs 2 materials; the pool holds 5 materials.", text)
+        # The panel's words are its heading and pool alone: the attack
+        # board shows the plan, and how deployment works under it.
+        self.assertEqual(call.text(), (
+            "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
+            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+        ))
         # Every change was answered by the panel redrawn in place, its
         # picture with it -- in Deployment, the seat's attack board: the
         # channel heard nothing of it.
@@ -428,11 +439,12 @@ class TnpTurnRestartTests(unittest.IsolatedAsyncioTestCase):
             turn.cog.boards.shutdown()
             turn.cog = Tnp(turn.bot)
             await turn.load(saved)
-            blue, call = await turn.my_board("blue")
-            self.assertIn("Attack A: 3 Worker, 1 Mercenary at area 14.", call.answers[-1][1][0])
+            self.assertEqual(turn.match().seat("blue").plan["attacks"]["A"],
+                             {"target": "14", "units": {"worker": 3, "mercenary": 1}})
+            self.assertEqual(turn.match().seat("green").plan["defense"], {"green_base": {"mercenary": 3}})
+            blue, _ = await turn.my_board("blue")
             self.assertIsInstance(blue, PlanPanelView)
-            green, call = await turn.my_board("green")
-            self.assertIn("Defend Green base: 3 Mercenary.", call.answers[-1][1][0])
+            green, _ = await turn.my_board("green")
             # And the plans lock in as saved.
             await turn.lock(blue)
             await turn.lock(green)

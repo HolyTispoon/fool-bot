@@ -351,12 +351,11 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(sent.kwargs["ephemeral"])
             self.assertEqual(sent.kwargs["file"].filename, f"tnp-board-{seat}.png")
             boards[seat] = sent.args[0]
-        self.assertIn("your board, **Blue** (Alice)", boards["blue"])
-        self.assertIn("Pool: 5 materials", boards["blue"])
-        self.assertIn("Build: Worker (1 material, up to 4)", boards["blue"])
-        self.assertIn("Place: Factory (2 materials)", boards["blue"])
-        self.assertIn("**① Infrastructure**", boards["blue"])
-        self.assertIn("**Green** (Bob)", boards["green"])
+        self.assertEqual(boards["blue"], (
+            "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
+            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+        ))
+        self.assertIn("your board, **Green**.", boards["green"])
         self.assertNotIn("Alice", boards["green"])
 
     async def test_a_watcher_sees_no_board(self) -> None:

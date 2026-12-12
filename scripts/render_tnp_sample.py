@@ -35,7 +35,8 @@ from tnp.briefs import (  # noqa: E402
     FACE_DOWN, SHOWN, STRANDED, BoardBrief, DeploySpot, DeploymentBrief, MapBrief, Pile, SpotsBrief,
     opening_board, opening_map,
 )
-from tnp.components import MatchState  # noqa: E402
+from tnp.components import DEFENSE_SPOTS, MatchState  # noqa: E402
+from tnp.formatting import deployment_guide  # noqa: E402
 from tnp.engine import RulesEngine  # noqa: E402
 from tnp.flow import battle as fight  # noqa: E402
 from tnp.flow import driver  # noqa: E402
@@ -85,10 +86,10 @@ def midgame_board(engine: RulesEngine) -> BoardBrief:
     )
 
 
-def midgame_deployment() -> DeploymentBrief:
+def midgame_deployment(engine: RulesEngine) -> DeploymentBrief:
     """Blue's attack board mid-plan: both attacks aimed, stranded units
     keeping a defense spot, one defense, the
-    base empty, attack A being changed."""
+    base empty, attack A being changed; how deployment works under it."""
     return DeploymentBrief(
         seat="blue",
         attacks=(
@@ -105,6 +106,10 @@ def midgame_deployment() -> DeploymentBrief:
         queued={"worker": 2},
         picked="A",
         caption="Turn 2 · Infrastructure and Deployment",
+        guide=deployment_guide(
+            ("A", "B"), DEFENSE_SPOTS, ("9",),
+            [slug for slug in engine.catalog.units if engine.has_trait(slug, "base_defense")],
+        ),
     )
 
 
@@ -199,7 +204,7 @@ def main() -> None:
         "board-blue-opening.png": render_board(catalog, opening_board(catalog, "blue")),
         "board-green-opening.png": render_board(catalog, opening_board(catalog, "green")),
         "board-green-midgame.png": render_board(catalog, midgame_board(engine)),
-        "deployment-blue-midplan.png": render_deployment(catalog, midgame_deployment()),
+        "deployment-blue-midplan.png": render_deployment(catalog, midgame_deployment(engine)),
         "spots-march.png": render_spots(catalog, march_spots()),
     }
 

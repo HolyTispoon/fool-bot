@@ -759,15 +759,35 @@ the step shown and **Lock in plan** locks the whole -- and where a step
 is empty asks once more, naming what is empty, with **Back to** that step
 and **Lock in anyway** (the author, 2026-11-06). A step counts as done
 when it holds something, not when it was opened, so a seat that means to
-build nothing pays one more click. The panel's words are
-`tnp.formatting`'s (`plan_lines`, `plan_offer_lines` for the step shown,
-`trade_lines`), off the same options: the saved plan and what its
-Infrastructure costs (`PlanOptions.cost`), the saved trade and what it
-gains (`TradeOptions.gains`), both added to the options for this, since
-a cost is the model's to work out. **Once a seat has locked in, its
+build nothing pays one more click. **While a plan is asked, the
+panel's words are its heading and pool alone** -- "**Turn 1**:
+Infrastructure and Deployment -- your board, **Blue**." and the pool --
+with the seat by its colour and no player's name, since the reader is
+that player (the author, 2026-12-12): the picture shows the plan and the
+buttons what may be built, placed and deployed, so the plan, the offer
+and the step's hints written out again were a wall of text over them.
+**The attack board says how deployment works**, under the units at
+the base (the author, 2026-12-12: "instructions guiding what can be
+done in deployment", and "on the board not in the discord message"):
+the seat's attack spots and the order March resolves them in -- spot C
+said to open with Command and Control CPU where the seat lacks it --
+the path a ground unit needs and the air units that need none, a
+neutral territory against a held one, the defense spots, a stranded
+territory's where there is one, the base's with the units that go only
+there, and the one spot a territory goes into, each citing its
+section. The words are the model's (`tnp.formatting.deployment_guide`,
+a head and its words a line, tokens intact), carried on
+`DeploymentBrief.guide` from what `deployment_brief` already reads, and
+`render_deployment` draws them, a territory as the board above names
+one. On the picture rather than the panel, so the panel stays two
+lines and the guide sits beside the spots it explains. The advanced game's hand is still said
+(`cards_lines`), no picture showing it. A trade's words are `tnp.formatting`'s `trade_lines`, off
+its options: the saved trade and what it gains (`TradeOptions.gains`).
+`PlanOptions.cost` stays on the options, which no Discord word reads
+now. **Once a seat has locked in, its
 panel still says what it chose** -- "You have locked in your production
-and deployment choices. The game awaits the other player." and the same
-plan words, from the saved plan with no prompt asked
+and deployment choices. The game awaits the other player." and the
+plan in words, from the saved plan with no prompt asked
 (`plan_summary_lines`, `Tnp.locked_plan_lines`) -- and **what a
 facility is producing is placed on it, as the table places a unit's
 counter on its structure**: in the facility's own column, "Placed here

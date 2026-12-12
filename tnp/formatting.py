@@ -226,61 +226,60 @@ def _cost_words(cost: Mapping[str, int]) -> str:
     return cost_text(Cost(int(cost.get("materials", 0)), int(cost.get("gold", 0))))
 
 
-def plan_offer_lines(options, step: str = "infrastructure") -> list[str]:
-    """What a plan's options offer, as its seat reads them, for the step
-    shown: in Infrastructure the units to build, with their cost and the
-    most of each, and the facilities and upgrades to place (TNP 5.2); in
-    Deployment the units at the base, the attack spots and where a
-    ground unit has a path now, and the defense spots (TNP 2.5, 5.3)."""
-    lines = []
-    if step != "infrastructure":
-        return _deployment_offer_lines(options)
-    if options.build:
-        lines.append("Build: " + "; ".join(
-            f"{tokens.unit(one.unit)} ({cost_text(Cost(one.materials, one.gold))}, up to {one.most})"
-            for one in options.build
-        ) + ".")
-    if options.structures:
-        lines.append("Place: " + "; ".join(
-            f"{tokens.thing(one.structure)} ({cost_text(Cost(one.materials, one.gold))})"
-            for one in options.structures
-        ) + ".")
-    return lines
+def _listed(names: Sequence[str]) -> str:
+    """"A", "A and B", "A, B and C"."""
+    names = list(names)
+    return " and ".join(([", ".join(names[:-1])] if len(names) > 1 else []) + names[-1:])
 
 
-def _deployment_offer_lines(options) -> list[str]:
-    lines = []
-    available = {slug: count for slug, count in options.available.items() if count}
-    if available:
-        lines.append(f"At your base, to deploy: {units_text(available)}.")
-    if options.spots:
-        line = f"Attack spots: {', '.join(options.spots)}"
-        reached = [one.area for one in options.targets if one.path]
-        if reached:
-            line += "; a ground unit has a path now to " + ", ".join(tokens.area(area) for area in reached)
-        lines.append(line + ".")
-    line = f"Defense spots: {options.defense_spots} for your territories, and your base's."
-    if options.stranded:
-        line += " Stranded units keep " + ("one" if len(options.stranded) == 1 else str(len(options.stranded))) + \
-            " of them, in " + ", ".join(tokens.area(area) for area in options.stranded) + "."
-    lines.append(line + " A card goes into one spot a turn: a territory, or the other base.")
-    return lines
-
-
-def plan_lines(options) -> list[str]:
+def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequence[str] = (),
+                     base_only: Sequence[str] = ()) -> tuple[tuple[str, str], ...]:
     """
-    The plan a seat has saved, in words (TNP 5.2, 5.3): what it builds
-    and places, each attack spot's units and target, each defense, and
-    what its Infrastructure costs against the pool. "Nothing yet" where
-    nothing is saved.
+    What the Deployment step lets a seat do, as its attack board says it
+    (TNP 2.5, 5.3 to 5.6): a head and its words a line -- the attack
+    spots the seat has and the order March resolves them in, spot C said
+    to open with Command and Control CPU where the seat lacks it; the
+    path a ground unit needs and the air units that need none; a neutral
+    territory against a held one; the defense spots and the base's, with
+    the units that go only there; and the one spot a territory goes into.
     """
-    return plan_summary_lines(options.plan, options.spots, options.cost, options.pool)
+    spots = list(spots)
+    attack = (f"One attack each, on a territory or the other base: pick the spot, its target, then its "
+              f"units. March resolves {', then '.join(f'every {one}' for one in spots)}.")
+    if "C" not in spots:
+        attack += " Spot C opens once your base has Command and Control CPU."
+    guide = [
+        (f"Attack {_listed(spots)}", attack + " (TNP 2.5, 5.4)"),
+        ("Ground units need a path", "of territories you hold from your base to the target when the attack "
+         "resolves. A target with no current path can still be reached if an earlier attack takes the "
+         "territory between; without a path then, the ground units go back to base. (TNP 5.3)"),
+        ("Air units attack anywhere", "with no path needed, but alone they take no territory. (TNP 5.3, 5.5)"),
+        ("Neutral or held", "A neutral territory nobody else attacks is taken by one of your ground units. "
+         "A territory the other seat holds, or one you both attack, is a battle. (TNP 5.5, 5.6)"),
+        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you hold that are "
+         "joined to your base; your units there fight whoever attacks it this turn. The rest go "
+         "undefended. (TNP 2.5)"),
+    ]
+    if stranded:
+        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} keep "
+                      "a defense spot and cannot be deployed. (TNP 5.7)"))
+    base = "Your base's own spot."
+    if base_only:
+        base += f" {_listed([tokens.unit(slug) for slug in base_only])} units go only here."
+    guide.append(("Base defense", base + " (TNP 7)"))
+    guide.append(("One spot a territory", "You neither attack a territory from two spots nor attack and "
+                  "defend it. Nobody sees any of your deployment until March. (TNP 2.5, 5.3)"))
+    return tuple(guide)
 
 
 def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int],
                        pool: Mapping[str, int]) -> list[str]:
-    """`plan_lines` over the plan itself -- what a locked seat's panel
-    says, no prompt being asked of it then."""
+    """
+    A locked seat's plan in words (TNP 5.2, 5.3): what it builds and
+    places, each attack spot's units and target, each defense, and what
+    its Infrastructure costs against the pool -- what its panel says, no
+    prompt being asked of it then. "Nothing yet" where nothing is saved.
+    """
     plan = plan or {}
     build = plan.get("build") or {}
     structures = plan.get("structures") or []
