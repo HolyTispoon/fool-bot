@@ -33,14 +33,15 @@ import discord
 
 from cogs.tnp.battles import ROUND_FILENAME, battle_key, fighting
 from cogs.tnp_views import (
-    BATTLE_VIEWS, DEPLOYMENT, INFRASTRUCTURE, TECHS, PanelState, empty_steps, panel_view, send_ephemeral,
+    BATTLE_VIEWS, DEPLOYMENT, INFRASTRUCTURE, PanelState, empty_steps, panel_view, send_ephemeral,
 )
+from cogs.tnp_helpers import seat_word
 from tnp import tokens
 from tnp.briefs import board_brief, deployment_brief, map_brief, spots_brief
 from tnp.catalog import Cost
 from tnp.formatting import (
     battle_heading, board_caption, card_trade_lines, cards_lines, cost_text, map_caption,
-    phase_heading, plan_lines, plan_offer_lines, plan_summary_lines, pool_text, token_text, trade_lines,
+    phase_heading, plan_summary_lines, pool_text, token_text, trade_lines,
 )
 from tnp.flow.result import FollowOnStep
 from tnp.game import GameStatus, RuleRefusal, TnpGame
@@ -99,17 +100,6 @@ class PostPlan:
     ended: Optional[str] = None
     settled: bool = False
 
-#: Under a plan's controls, by step.
-PLAN_HINTS = {
-    INFRASTRUCTURE: "**① Infrastructure**: what to build and place. Your board shows the plan as you change it.",
-    DEPLOYMENT: "**② Deployment**: a pile, its territory, then its units. Your attack board shows the plan "
-                "as you change it.",
-    TECHS: "**③ Techs**: the building techs and tech facilities from your hand to put into play; they go "
-           "into play at Production.",
-}
-PLAN_HINT = (
-    "Every change is saved as you make it, and nobody sees any of it until both of you have locked in."
-)
 #: What **Lock in plan** warns of, by the step left empty.
 EMPTY_WARNINGS = {
     INFRASTRUCTURE: "Your plan builds and places nothing: your pool stays as it is.",
@@ -245,8 +235,9 @@ class TurnMixin:
         """
         A seat's panel in words: a refusal first where the last click
         was refused, whose board it is, its pool, and what it is asked
-        -- the prompt's ask and its options in words, a plan's or a
-        trade's as saved so far. **That seat's alone**: it reads the
+        -- the prompt's ask and its options in words, a trade's as saved
+        so far; a plan's panel only its hand in the advanced game, its
+        picture and buttons saying the rest. **That seat's alone**: it reads the
         seat's own prompt and nothing of the other seat's.
         """
         lines = []
@@ -257,7 +248,7 @@ class TurnMixin:
             lines.append("**Before you lock in:** " + " ".join(EMPTY_WARNINGS[one] for one in empty)
                          + " Once you lock in, the plan cannot be changed this turn.")
         lines += [
-            self.render_text(f"{phase_heading(match)} -- your board, {tokens.seat(seat)}.", game),
+            f"{phase_heading(match)} -- your board, **{seat_word(seat)}**.",
             f"Pool: {pool_text(match.seat(seat).pool)}.",
         ]
         if prompt is None:
@@ -269,15 +260,15 @@ class TurnMixin:
             else:
                 lines.append("Nothing is asked of you now.")
             return "\n".join(lines)
+        if prompt.kind is PromptKind.PLAN:
+            # The heading and the pool: the picture shows the plan and
+            # the buttons what may be built, placed and deployed. The
+            # advanced game's hand is said, since no picture shows it.
+            lines += [self.render_text(line, game) for line in cards_lines(prompt.options)]
+            return fit("\n".join(lines))
         lines.append(self.render_text(prompt.ask, game))
         said: list[str] = []
-        if prompt.kind is PromptKind.PLAN:
-            step = state.step if state.step in PLAN_HINTS else INFRASTRUCTURE
-            offered = [] if step == TECHS else plan_offer_lines(prompt.options, step)
-            said = plan_lines(prompt.options) + offered + cards_lines(prompt.options) + [
-                PLAN_HINTS[step], PLAN_HINT,
-            ]
-        elif prompt.kind is PromptKind.TRADE:
+        if prompt.kind is PromptKind.TRADE:
             said = card_trade_lines(prompt.options) if prompt.options.advanced else trade_lines(prompt.options)
         elif prompt.kind is PromptKind.TACTIC:
             said = [
@@ -294,9 +285,9 @@ class TurnMixin:
         return fit("\n".join(lines))
 
     def locked_plan_lines(self, match, seat: str) -> list[str]:
-        """A locked seat's plan in words, as its panel said it while the
-        plan was asked -- what it builds and places, each attack and
-        defense, and the cost against the pool (TNP 5.2, 5.3)."""
+        """A locked seat's plan in words -- what it builds and places,
+        each attack and defense, and the cost against the pool (TNP 5.2,
+        5.3) -- since no picture is put up beside a locked panel."""
         state = match.seat(seat)
         if match.phase != PLAN or not state.plan:
             return []

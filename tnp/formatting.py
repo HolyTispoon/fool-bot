@@ -226,61 +226,14 @@ def _cost_words(cost: Mapping[str, int]) -> str:
     return cost_text(Cost(int(cost.get("materials", 0)), int(cost.get("gold", 0))))
 
 
-def plan_offer_lines(options, step: str = "infrastructure") -> list[str]:
-    """What a plan's options offer, as its seat reads them, for the step
-    shown: in Infrastructure the units to build, with their cost and the
-    most of each, and the facilities and upgrades to place (TNP 5.2); in
-    Deployment the units at the base, the attack spots and where a
-    ground unit has a path now, and the defense spots (TNP 2.5, 5.3)."""
-    lines = []
-    if step != "infrastructure":
-        return _deployment_offer_lines(options)
-    if options.build:
-        lines.append("Build: " + "; ".join(
-            f"{tokens.unit(one.unit)} ({cost_text(Cost(one.materials, one.gold))}, up to {one.most})"
-            for one in options.build
-        ) + ".")
-    if options.structures:
-        lines.append("Place: " + "; ".join(
-            f"{tokens.thing(one.structure)} ({cost_text(Cost(one.materials, one.gold))})"
-            for one in options.structures
-        ) + ".")
-    return lines
-
-
-def _deployment_offer_lines(options) -> list[str]:
-    lines = []
-    available = {slug: count for slug, count in options.available.items() if count}
-    if available:
-        lines.append(f"At your base, to deploy: {units_text(available)}.")
-    if options.spots:
-        line = f"Attack spots: {', '.join(options.spots)}"
-        reached = [one.area for one in options.targets if one.path]
-        if reached:
-            line += "; a ground unit has a path now to " + ", ".join(tokens.area(area) for area in reached)
-        lines.append(line + ".")
-    line = f"Defense spots: {options.defense_spots} for your territories, and your base's."
-    if options.stranded:
-        line += " Stranded units keep " + ("one" if len(options.stranded) == 1 else str(len(options.stranded))) + \
-            " of them, in " + ", ".join(tokens.area(area) for area in options.stranded) + "."
-    lines.append(line + " A card goes into one spot a turn: a territory, or the other base.")
-    return lines
-
-
-def plan_lines(options) -> list[str]:
-    """
-    The plan a seat has saved, in words (TNP 5.2, 5.3): what it builds
-    and places, each attack spot's units and target, each defense, and
-    what its Infrastructure costs against the pool. "Nothing yet" where
-    nothing is saved.
-    """
-    return plan_summary_lines(options.plan, options.spots, options.cost, options.pool)
-
-
 def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int],
                        pool: Mapping[str, int]) -> list[str]:
-    """`plan_lines` over the plan itself -- what a locked seat's panel
-    says, no prompt being asked of it then."""
+    """
+    A locked seat's plan in words (TNP 5.2, 5.3): what it builds and
+    places, each attack spot's units and target, each defense, and what
+    its Infrastructure costs against the pool -- what its panel says, no
+    prompt being asked of it then. "Nothing yet" where nothing is saved.
+    """
     plan = plan or {}
     build = plan.get("build") or {}
     structures = plan.get("structures") or []
