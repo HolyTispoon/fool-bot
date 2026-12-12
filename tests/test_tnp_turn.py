@@ -15,7 +15,7 @@ import logging
 import random
 import tempfile
 import unittest
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 from gamesaves.tnp import storage
@@ -49,6 +49,7 @@ from tnp.prompts import (
 from tnp.briefs import (
     FACE_DOWN, SHOWN, STRANDED, board_brief, deployment_brief, map_brief, opening_board, opening_map, spots_brief,
 )
+from tnp import formatting
 from tnp.tokens import plain
 from tnp.components import Pile
 from tnp.turn import has_path, joined, stranded_areas
@@ -324,6 +325,19 @@ class PlanCheckTests(unittest.TestCase):
                    {"defense": {**three, "blue_base": {"mercenary": 1}}})
         self.assertNotIsInstance(run, driver.Refusal, getattr(run, "reason", ""))
         self.refused({"defense": {**three, fourth: {"mercenary": 1}}}, "TNP 2.5")
+
+    def test_the_deployment_guide_follows_the_seat_s_spots(self) -> None:
+        """Spot C is named where the seat has it, and said to open with
+        Command and Control CPU where it has not (TNP 2.5)."""
+        options = prompt_for(self.engine, self.game, self.match, "blue").options
+        two = "\n".join(formatting.deployment_guide(options))
+        self.assertIn("**Attack A and B**", two)
+        self.assertIn("March resolves every A, then every B (TNP 5.4)", two)
+        self.assertIn("Spot C opens once", two)
+        three = "\n".join(formatting.deployment_guide(replace(options, spots=("A", "B", "C"))))
+        self.assertIn("**Attack A, B and C**", three)
+        self.assertIn("every A, then every B, then every C", three)
+        self.assertNotIn("Spot C opens", three)
 
     def test_one_card_a_territory(self) -> None:
         """A territory goes into one spot a turn: never two attacks, nor an
