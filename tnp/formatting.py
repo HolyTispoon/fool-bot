@@ -236,39 +236,32 @@ def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequenc
                      base_only: Sequence[str] = ()) -> tuple[tuple[str, str], ...]:
     """
     What the Deployment step lets a seat do, as its attack board says it
-    (TNP 2.5, 5.3 to 5.6): a head and its words a line -- the attack
-    spots the seat has and the order March resolves them in, spot C said
-    to open with Command and Control CPU where the seat lacks it; the
-    path a ground unit needs and the air units that need none; a neutral
-    territory against a held one; the defense spots and the base's, with
-    the units that go only there; and the one spot a territory goes into.
+    (TNP 2.5, 5.3 to 5.7, 7), briefly -- a head and a few words a line,
+    with no citation, since a player reads it at a glance (the author,
+    2026-12-12): the attack spots the seat has and the order March
+    resolves them in, spot C said to open with Command and Control CPU
+    where the seat lacks it; the path a ground unit needs and the air
+    units that need none; the defense spots, the stranded units and the
+    base's spot with the units that go only there; one spot a territory.
     """
     spots = list(spots)
-    attack = (f"One attack each, on a territory or the other base: pick the spot, its target, then its "
-              f"units. March resolves {', then '.join(f'every {one}' for one in spots)}.")
+    attack = f"one territory or the other base each. March: {', then '.join(spots)}."
     if "C" not in spots:
-        attack += " Spot C opens once your base has Command and Control CPU."
+        attack += " C opens with Command and Control CPU."
     guide = [
-        (f"Attack {_listed(spots)}", attack + " (TNP 2.5, 5.4)"),
-        ("Ground units need a path", "of territories you hold from your base to the target when the attack "
-         "resolves. A target with no current path can still be reached if an earlier attack takes the "
-         "territory between; without a path then, the ground units go back to base. (TNP 5.3)"),
-        ("Air units attack anywhere", "with no path needed, but alone they take no territory. (TNP 5.3, 5.5)"),
-        ("Neutral or held", "A neutral territory nobody else attacks is taken by one of your ground units. "
-         "A territory the other seat holds, or one you both attack, is a battle. (TNP 5.5, 5.6)"),
-        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you hold that are "
-         "joined to your base; your units there fight whoever attacks it this turn. The rest go "
-         "undefended. (TNP 2.5)"),
+        (f"Attack {_listed(spots)}:", attack),
+        ("Ground units", "need a path of your territories to the target."),
+        ("Air units", "need no path, but alone take no territory."),
+        (f"Defense 1 to {defense_spots}:", "your territories joined to your base."),
     ]
     if stranded:
-        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} keep "
-                      "a defense spot and cannot be deployed. (TNP 5.7)"))
-    base = "Your base's own spot."
+        guide.append(("Stranded", f"units in {_listed([tokens.area(area) for area in stranded])} "
+                      "stay put."))
+    base = "your base."
     if base_only:
-        base += f" {_listed([tokens.unit(slug) for slug in base_only])} units go only here."
-    guide.append(("Base defense", base + " (TNP 7)"))
-    guide.append(("One spot a territory", "You neither attack a territory from two spots nor attack and "
-                  "defend it. Nobody sees any of your deployment until March. (TNP 2.5, 5.3)"))
+        base += f" {_listed([tokens.unit(slug) for slug in base_only])} go only here."
+    guide.append(("Base defense:", base))
+    guide.append(("One spot a territory.", "Hidden until March."))
     return tuple(guide)
 
 

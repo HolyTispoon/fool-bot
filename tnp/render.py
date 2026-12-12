@@ -932,11 +932,10 @@ def _guide_rows(catalog: Catalog, guide, width: float) -> list[list[tuple[str, b
     lines = []
     for head, words in guide:
         head = _guide_words(head, catalog)
-        indent = bold.getlength(head + "  ")
-        rows, row = [[(head + "  ", True), ("", False)]], ""
+        indent = bold.getlength(head + " ")
+        rows, row = [[(head + " ", True), ("", False)]], ""
         room = width - indent
-        # A citation stays on one row: "TNP" and its section never part.
-        for word in _guide_words(words, catalog).replace("TNP ", "TNP\u00a0").split(" "):
+        for word in _guide_words(words, catalog).split(" "):
             trial = f"{row} {word}".strip()
             if row and regular.getlength(trial) > room:
                 rows[-1][-1] = (row, False)
