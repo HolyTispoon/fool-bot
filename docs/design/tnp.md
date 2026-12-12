@@ -637,7 +637,11 @@ rollover match -- and from the Codex bot's.
   as Space Dragons** -- the first takes the first free seat, the other two
   greyed out until those factions' rules come in, so the lobby shows the
   game has three (`components.FACTIONS`, `PLAYABLE_FACTIONS`; the
-  author, 2026-11-06). The lobby says who sits where and nothing about
+  author, 2026-11-06). A seated person who presses the other seat's
+  **Join as**, while it is free, moves to it rather than being refused:
+  the lobby is where seats are chosen, and leaving and joining again
+  is two clicks for one choice (the author, 2026-12-11). A seat already
+  taken is refused, never swapped between two people. The lobby says who sits where and nothing about
   what to press. Every move
   is a service method over the record's own rule (`TnpGame.take_seat`,
   `leave`, `start`, each refusing with `RuleRefusal`), and a seat taken
