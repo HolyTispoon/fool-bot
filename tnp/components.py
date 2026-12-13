@@ -172,6 +172,10 @@ class SeatState:
     #: Production and Trade (TNP 5.2, 5.9).
     queued_units: dict[str, int] = field(default_factory=dict)
     queued: list[str] = field(default_factory=list)
+    #: What that Infrastructure cost, paid at the reveal and said at
+    #: Production with what it made (the author, 2026-12-13): materials
+    #: and gold.
+    paid: dict[str, int] = field(default_factory=dict)
     #: The tokens this seat has taken off the map (TNP 1.3, 5.8).
     harvested: int = 0
     #: The seat's plan for the phase being played -- in Infrastructure
@@ -224,6 +228,7 @@ SEAT_SAVED_FIELDS: tuple[SavedField, ...] = (
     SavedField("available", factory=dict, write=dict, read=_counts),
     SavedField("queued_units", factory=dict, write=dict, read=_counts),
     SavedField("queued", factory=list, write=list, read=list),
+    SavedField("paid", factory=dict, write=dict, read=_counts),
     SavedField("harvested", default=0),
     SavedField("plan", write=_copy, read=_copy),
     SavedField("locked", default=False),

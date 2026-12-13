@@ -12,8 +12,10 @@
 --- board changed
 === action 2: PLAN 'lock' green (hidden)
 --- narration
-{seat:green} locks in. Both seats have locked in. {seat:blue} spends 4 materials. {seat:green} spends 1 material. March begins. {seat:green} reveals a {unit:worker} in attack A and takes {area:12}. {seat:green}'s 3 {unit:worker} harvest {area:12}: 3 orange minerals, 3 harvested in all. {seat:blue} reveals a {unit:worker} in attack A and takes {area:13}. {seat:blue}'s 3 {unit:worker} harvest {area:13}: 3 orange minerals, 3 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:10}. March is over.
+{seat:green} locks in. Both seats have locked in. March begins. {seat:green} reveals a {unit:worker} in attack A and takes {area:12}. {seat:green}'s 3 {unit:worker} harvest {area:12}: 3 orange minerals, 3 harvested in all. {seat:blue} reveals a {unit:worker} in attack A and takes {area:13}. {seat:blue}'s 3 {unit:worker} harvest {area:13}: 3 orange minerals, 3 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:10}. March is over.
 Production: everything placed in Infrastructure is finished.
+{seat:blue} produces 4 {unit:mercenary} for 4 materials.
+{seat:green} produces 1 {unit:worker} for 1 material.
 --- prompt TRADE (blue)
 {seat:blue}, Production and Trade: trade your minerals and gems, then lock in.
 --- prompt TRADE (green)
@@ -42,8 +44,10 @@ Turn 2: Infrastructure and Deployment.
 --- board changed
 === action 6: PLAN 'lock' green (hidden)
 --- narration
-{seat:green} locks in. Both seats have locked in. {seat:blue} spends 1 material. {seat:green} spends 1 material. March begins. {seat:blue} reveals a {unit:worker} in attack A and takes {area:14}. {seat:blue}'s 3 {unit:worker} harvest {area:14}: 3 blue minerals, 6 harvested in all. {seat:green} reveals a {unit:worker} in attack A and takes {area:15}. {seat:green}'s 4 {unit:worker} harvest {area:15}: 4 blue minerals, 7 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:2}. March is over.
+{seat:green} locks in. Both seats have locked in. March begins. {seat:blue} reveals a {unit:worker} in attack A and takes {area:14}. {seat:blue}'s 3 {unit:worker} harvest {area:14}: 3 blue minerals, 6 harvested in all. {seat:green} reveals a {unit:worker} in attack A and takes {area:15}. {seat:green}'s 4 {unit:worker} harvest {area:15}: 4 blue minerals, 7 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:2}. March is over.
 Production: everything placed in Infrastructure is finished.
+{seat:blue} produces 1 {unit:mercenary} for 1 material.
+{seat:green} produces 1 {unit:worker} for 1 material.
 --- prompt TRADE (blue)
 {seat:blue}, Production and Trade: trade your minerals and gems, then lock in.
 --- prompt TRADE (green)
@@ -72,7 +76,7 @@ Turn 3: Infrastructure and Deployment.
 --- board changed
 === action 10: PLAN 'lock' green (hidden)
 --- narration
-{seat:green} locks in. Both seats have locked in. {seat:green} spends 1 material. March begins.
+{seat:green} locks in. Both seats have locked in. March begins.
 {seat:blue} reveals a {unit:worker} in attack A and takes {area:5}.
 --- prompt HARVEST (blue)
 {seat:blue}, your Workers harvest {area:5}: choose which tokens they take.
@@ -83,6 +87,7 @@ Turn 3: Infrastructure and Deployment.
 --- narration
 {seat:green}'s attack A reaches {area:12}, which it holds. {seat:green}'s 5 {unit:worker} harvest {area:12}: 5 orange minerals, 12 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:1}. March is over.
 Production: everything placed in Infrastructure is finished.
+{seat:green} produces 1 {unit:worker} for 1 material.
 --- prompt TRADE (blue)
 {seat:blue}, Production and Trade: trade your minerals and gems, then lock in.
 --- prompt TRADE (green)
@@ -111,7 +116,7 @@ Turn 4: Infrastructure and Deployment.
 --- board changed
 === action 15: PLAN 'lock' green (hidden)
 --- narration
-{seat:green} locks in. Both seats have locked in. {seat:green} spends 1 material. March begins.
+{seat:green} locks in. Both seats have locked in. March begins.
 {seat:blue} reveals a {unit:worker} in attack A and takes {area:4}.
 --- prompt HARVEST (blue)
 {seat:blue}, your Workers harvest {area:4}: choose which tokens they take.
@@ -122,6 +127,7 @@ Turn 4: Infrastructure and Deployment.
 --- narration
 {seat:green}'s attack A reaches {area:15}, which it holds. {seat:green}'s 6 {unit:worker} harvest {area:15}: 6 blue minerals, 18 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:3}. March is over.
 Production: everything placed in Infrastructure is finished.
+{seat:green} produces 1 {unit:worker} for 1 material.
 --- prompt TRADE (blue)
 {seat:blue}, Production and Trade: trade your minerals and gems, then lock in.
 --- prompt TRADE (green)
@@ -150,7 +156,7 @@ Turn 5: Infrastructure and Deployment.
 --- board changed
 === action 20: PLAN 'lock' green (hidden)
 --- narration
-{seat:green} locks in. Both seats have locked in. {seat:green} spends 1 material. March begins.
+{seat:green} locks in. Both seats have locked in. March begins.
 {seat:blue}'s attack A reaches {area:4}, which it holds.
 --- prompt HARVEST (blue)
 {seat:blue}, your Workers harvest {area:4}: choose which tokens they take.
@@ -161,6 +167,7 @@ Turn 5: Infrastructure and Deployment.
 --- narration
 {seat:green}'s attack A reaches {area:12}, which it holds. {seat:green}'s 7 {unit:worker} harvest {area:12}: 2 orange minerals, 20 harvested in all. {seat:blue} reveals a {unit:mercenary} in attack B and takes {area:11}. March is over.
 Production: everything placed in Infrastructure is finished.
+{seat:green} produces 1 {unit:worker} for 1 material.
 --- prompt TRADE (blue)
 {seat:blue}, Production and Trade: trade your minerals and gems, then lock in.
 --- prompt TRADE (green)

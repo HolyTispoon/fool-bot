@@ -65,7 +65,7 @@ class TnpAdvancedCogTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(match.advanced)
         self.assertEqual(sum(len(cards) for cards in match.decks.values()), 102)
 
-    async def test_the_panel_puts_cards_into_play_and_says_nothing_in_public(self) -> None:
+    async def test_the_panel_puts_cards_into_play_and_says_them_at_production(self) -> None:
         turn = self.turn
         self.give("blue", grenades=1, jeweler=1)
         mark = len(turn.channel.requests)
@@ -85,7 +85,11 @@ class TnpAdvancedCogTests(unittest.IsolatedAsyncioTestCase):
         await turn.lock(view)
         blue = turn.match().seat("blue")
         self.assertEqual((blue.tech, blue.attached), (["jeweler"], {"barracks": "grenades"}))
-        self.assertNotIn("Grenades", turn.public(mark))
+        # Nothing before March; what it produced at Production (the
+        # author, 2026-12-13).
+        before, production = turn.public(mark).split("Production:")
+        self.assertNotIn("Grenades", before)
+        self.assertIn("**Blue** (Alice) produces Jeweler and Grenades for 3 materials.", production)
 
     async def test_a_trade_names_cards(self) -> None:
         turn = self.turn
