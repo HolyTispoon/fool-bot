@@ -771,11 +771,14 @@ the base (the author, 2026-12-12: "instructions guiding what can be
 done in deployment", and "on the board not in the discord message"):
 the seat's attack spots and the order March resolves them in -- spot C
 said to open with Command and Control CPU where the seat lacks it --
-the path a ground unit needs and the air units that need none, a
-neutral territory against a held one, the defense spots, a stranded
-territory's where there is one, the base's with the units that go only
-there, and the one spot a territory goes into, each citing its
-section. The words are the model's (`tnp.formatting.deployment_guide`,
+the path a ground unit needs and the air units that need none, the
+defense spots, a stranded territory's where there is one, the base's
+with the units that go only there. **Brief, in the author's words**
+(2026-12-12: "trim the instructions ... so it's brief"; the wording
+the author's own, 2026-12-13): no citations, no neutral-against-held
+line and no one-spot-a-territory line, since a player reads it at a
+glance, the panel refuses a second spot, and `/tnp rules` has the
+rest. The words are the model's (`tnp.formatting.deployment_guide`,
 a head and its words a line, tokens intact), carried on
 `DeploymentBrief.guide` from what `deployment_brief` already reads, and
 `render_deployment` draws them, a territory as the board above names
