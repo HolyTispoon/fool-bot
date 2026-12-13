@@ -331,14 +331,14 @@ class PlanCheckTests(unittest.TestCase):
         spot C named where the seat has it, and said to open with Command
         and Control CPU where it has not (TNP 2.5)."""
         guide = dict(deployment_brief(self.engine, self.match, "blue").guide)
-        self.assertIn("March: A, then B.", guide["Attack A and B:"])
-        self.assertIn("C opens with Command and Control CPU.", guide["Attack A and B:"])
-        self.assertIn("Defense 1 to 3:", guide)
+        self.assertIn("all players' A spaces are resolved, then B.", guide["Attack A and B:"])
+        self.assertIn("Space C opens with Command and Control CPU.", guide["Attack A and B:"])
+        self.assertIn("Defense spots 1 to 3:", guide)
         self.assertNotIn("Stranded", guide)
         self.assertIn("{unit:smart_mines}", guide["Base defense:"])
         three = dict(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
-        self.assertIn("A, then B, then C", three["Attack A, B and C:"])
-        self.assertNotIn("C opens", three["Attack A, B and C:"])
+        self.assertIn("A spaces are resolved, then B, then C.", three["Attack A, B and C:"])
+        self.assertNotIn("Space C opens", three["Attack A, B and C:"])
         self.assertIn("{area:9}", three["Stranded"])
 
     def test_one_card_a_territory(self) -> None:

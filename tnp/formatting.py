@@ -242,26 +242,27 @@ def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequenc
     resolves them in, spot C said to open with Command and Control CPU
     where the seat lacks it; the path a ground unit needs and the air
     units that need none; the defense spots, the stranded units and the
-    base's spot with the units that go only there; one spot a territory.
+    base's spot with the units that go only there -- in the author's own
+    words of 2026-12-13.
     """
     spots = list(spots)
-    attack = f"one territory or the other base each. March: {', then '.join(spots)}."
+    attack = (f"each with a force attacking one target territory. During March all players' "
+              f"{spots[0]} spaces are resolved, then {', then '.join(spots[1:])}.")
     if "C" not in spots:
-        attack += " C opens with Command and Control CPU."
+        attack += " Space C opens with Command and Control CPU."
     guide = [
         (f"Attack {_listed(spots)}:", attack),
         ("Ground units", "need a path of your territories to the target."),
-        ("Air units", "need no path, but alone take no territory."),
-        (f"Defense 1 to {defense_spots}:", "your territories joined to your base."),
+        ("Air units", "need no path but cannot take a territory alone."),
+        (f"Defense spots 1 to {defense_spots}:", "place forces to defend controlled territories."),
     ]
     if stranded:
         guide.append(("Stranded", f"units in {_listed([tokens.area(area) for area in stranded])} "
                       "stay put."))
-    base = "your base."
+    base = "Place units to defend your base."
     if base_only:
-        base += f" {_listed([tokens.unit(slug) for slug in base_only])} go only here."
+        base += f" {_listed([tokens.unit(slug) for slug in base_only])} can only go here."
     guide.append(("Base defense:", base))
-    guide.append(("One spot a territory.", "Hidden until March."))
     return tuple(guide)
 
 
