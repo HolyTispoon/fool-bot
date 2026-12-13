@@ -250,13 +250,19 @@ class SimultaneousPhaseTests(unittest.TestCase):
         self.assertEqual((self.match.turn, self.match.phase), (2, PLAN))
 
     def test_the_reveal_names_no_unit(self) -> None:
-        """TNP 5.2, 5.3: nothing a seat plans is said before March."""
+        """TNP 5.2, 5.3: nothing a seat plans is said before March, and
+        what it produced is said at Production (the author, 2026-12-13)."""
         lock(self.engine, self.game, self.match, "blue", {"build": {"worker": 4}, "defense": {"blue_base": {"mercenary": 3}}})
         run = driver.apply(self.engine, self.game, self.match, Action(
             PLAN_KIND, "lock", {"plan": {"build": {"mercenary": 2}}}, seat="green"))
-        head = " ".join(run.narration).split("March begins.")[0]
+        head, rest = " ".join(run.narration).split("March begins.")
         self.assertNotIn("{unit:", head)
-        self.assertIn("{seat:blue} spends 4 materials.", head)
+        self.assertNotIn("spend", head)
+        # What each produced, and paid, at Production (the author,
+        # 2026-12-13).
+        production = rest.split("Production:")[1]
+        self.assertIn("{seat:blue} produces 4 {unit:worker} for 4 materials.", production)
+        self.assertIn("{seat:green} produces 2 {unit:mercenary} for", production)
         # Built this turn, ready the next (TNP 5.9); the defenders back
         # at Cleanup (TNP 5.10).
         self.assertEqual(self.match.seat("blue").available, {"worker": 7, "mercenary": 3})

@@ -19,7 +19,7 @@ reveal says what was paid, never what for (TNP 5.2, 5.3).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Mapping, Optional
+from typing import TYPE_CHECKING, Mapping, Optional, Sequence
 
 from tnp import effects, tokens
 from tnp.battle import SEATS, other
@@ -151,8 +151,9 @@ def reveal(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") ->
     Both seats have locked in: each pays for its Infrastructure, its
     queue goes onto its facilities to be finished at Production and
     Trade, and its units go face down into their spots (TNP 5.2, 5.3).
-    March opens. What each seat paid is said -- the pool is open
-    information (TNP 2.2) -- and nothing of what for.
+    March opens. What each seat paid comes off its pool now, but is said
+    at Production with what it made, so nothing reads as produced before
+    March (the author, 2026-12-13).
     """
     result = StepResult(narration=[lead_in] if lead_in else [], board_changed=True)
     result.narration.append("Both seats have locked in.")
@@ -164,6 +165,7 @@ def reveal(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") ->
         state.pool["gold"] = state.pool.get("gold", 0) - cost.gold
         state.queued_units = dict(plan["build"])
         state.queued = list(plan["structures"])
+        state.paid = {"materials": cost.materials, "gold": cost.gold}
         _queue_techs(state, plan.get("techs"))
         for slug, count in deployed(plan).items():
             state.available[slug] -= count
@@ -176,8 +178,6 @@ def reveal(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") ->
             for spot, attack in plan["attacks"].items()
         }
         state.plan, state.locked = None, False
-        if cost.materials or cost.gold:
-            result.narration.append(f"{tokens.seat(seat)} spends {_spent(cost.materials, cost.gold)}.")
     match.revealed = []
     match.phase = MARCH
     result.narration.append("March begins.")
@@ -750,9 +750,11 @@ def produce(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
     """
     Production (TNP 5.9): everything placed in Infrastructure is
     finished -- the units join the seat's available units, ready to
-    deploy next turn, and the facilities and upgrades are built. What a
-    seat produced stays behind its screen: nothing of it is said. Units
-    queued at a facility a base card destroyed this March are not
+    deploy next turn, and the facilities and upgrades are built. What
+    each seat produced is said, with what it paid at the reveal (the
+    author, 2026-12-13: "the summary should say what players produced not
+    just how much they spent"); a seat that placed nothing says nothing.
+    Units queued at a facility a base card destroyed this March are not
     produced. Then each seat trades.
     """
     result = StepResult(narration=[lead_in] if lead_in else [], board_changed=True)
@@ -761,19 +763,30 @@ def produce(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
         state = match.seat(seat)
         lost = False
         producing = set()
+        made = {}
         for slug, count in state.queued_units.items():
             if engine.unit(slug).facility not in state.built:
                 lost = True
                 continue
             state.available[slug] = state.available.get(slug, 0) + count
+            made[slug] = count
             producing.add(engine.unit(slug).facility)
+        finished = [tokens.thing(slug) for slug in state.queued if slug not in state.built]
         gold = effects.production_gold(state, producing) if match.advanced else 0
         for slug in state.queued:
             if slug not in state.built:
                 state.built.append(slug)
+        attached, tech = dict(state.attached), list(state.tech)
         _techs_into_play(engine, match, state)
-        state.queued_units, state.queued = {}, []
+        finished += [tokens.card(slug) for slug in state.tech if slug not in tech]
+        finished += [tokens.card(slug) for facility, slug in state.attached.items()
+                     if attached.get(facility) != slug]
+        paid = state.paid or {}
+        state.queued_units, state.queued, state.paid = {}, [], {}
         state.plan, state.locked = None, False
+        line = _produced(seat, made, finished, int(paid.get("materials", 0)), int(paid.get("gold", 0)))
+        if line:
+            result.narration.append(line)
         if lost:
             result.narration.append(
                 f"{tokens.seat(seat)} loses what was queued at a facility destroyed this turn."
@@ -783,6 +796,19 @@ def produce(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
             result.narration.append(f"{tokens.seat(seat)} gains {_amount(gold, 'gold')} from its production.")
     match.phase = TRADE
     return _waiting(engine, game, match, result)
+
+
+def _produced(seat: str, units: Mapping[str, int], finished: Sequence[str], materials: int,
+              gold: int) -> str:
+    """A seat's Production in a line: the units and what else it
+    finished, and what it paid at the reveal; "" where it placed
+    nothing."""
+    made = [f"{count} {tokens.unit(slug)}" for slug, count in units.items() if count] + list(finished)
+    cost = _spent(materials, gold)
+    if not made:
+        return f"{tokens.seat(seat)} spent {cost} and produces nothing." if cost else ""
+    words = made[0] if len(made) == 1 else f"{', '.join(made[:-1])} and {made[-1]}"
+    return f"{tokens.seat(seat)} produces {words}" + (f" for {cost}." if cost else ".")
 
 
 def _techs_into_play(engine: "RulesEngine", match: MatchState, state) -> None:

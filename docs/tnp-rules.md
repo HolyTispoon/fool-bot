@@ -427,7 +427,10 @@ One phase (the author, 2026-11-05), both seats at once:
 
 - **Production.** Everything placed in Infrastructure is finished: the
   units join the seat's available units, ready to deploy next turn, and
-  the facilities and upgrades are built. Units queued at a facility a
+  the facilities and upgrades are built. Each seat says what it
+  produced and what it paid for it (the author, 2026-12-13): what was
+  placed in Infrastructure stays secret through March, and is shown
+  here. Units queued at a facility a
   base card destroyed this turn (6.9) are not produced, and what was
   paid for them is lost (the author, 2026-11-06).
 - **Trade.** A seat may trade the minerals and gems in its pool for
@@ -999,3 +1002,7 @@ One line per change, dated, with where it came from.
   sheet's Humans tab.)
 - 2026-11-06: A base card's hits may destroy the Command and Control
   CPU, as they may a facility's upgrade -- 6.9. (The author, in chat.)
+- 2026-12-13: Each seat says at Production what it produced and what
+  it paid, rather than what it paid at the reveal before March and
+  nothing of what for -- 5.9. (The author, in chat: "the summary should
+  say what players produced not just how much they spent".)
