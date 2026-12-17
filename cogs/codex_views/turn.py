@@ -458,8 +458,10 @@ class TurnPanelView(PanelView):
         ]
         # The next tech building up, refused, says why -- "not enough
         # workers (needs 8)", "Tech I is destroyed" (the author,
-        # 2026-10-11) -- after everything that may be done, so a full row
-        # gives it up first.
+        # 2026-10-11) -- and so does an add-on the player does not have,
+        # "Build Heroes' Hall (2 gold): not enough gold" (2026-12-17),
+        # after everything that may be done, so a full row gives them up
+        # first.
         refused_builds = [
             self.make_button(
                 f"Build {building_label(row.building)} ({row.cost} gold): {row.why_not}",

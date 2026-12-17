@@ -2809,8 +2809,12 @@ ends." and **Lock patrol**).
   not standing that is the first, or the one above a building its
   player has had, so a destroyed Tech I is rebuilt first and Tech II
   says so, where Tech III at the opening says nothing (the author,
-  2026-10-11); placed after everything that may be done, so a full row
-  gives it up first --
+  2026-10-11), and an add-on the game has that is not the player's own,
+  disabled with why ("Build Heroes' Hall (2 gold): not enough gold"; the
+  author, 2026-12-17: one short of gold had vanished from the panel) --
+  never the one already built, nor the standard game's two in the basic
+  game; placed after everything that may be done, so a full row
+  gives them up first --
   **Detect...** where there is a tower, and each ability, in the
   card's own words ("Sacrifice Harmony: stop the music"), disabled with
   its reason where it may not be used now, unless its card is exhausted

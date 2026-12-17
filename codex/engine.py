@@ -291,7 +291,8 @@ class BuildOption:
     lab_specs: tuple[str, ...] = ()
     #: A tech building next up: not standing, and the first or the one
     #: above a building its player has had -- which the panel shows even
-    #: refused, with why (the author, 2026-10-11).
+    #: refused, with why (the author, 2026-10-11); and an add-on the game
+    #: has that is not the player's own (the author, 2026-12-17).
     next_up: bool = False
 
     @property
@@ -1793,18 +1794,22 @@ class RulesEngine:
             return BuildOption(building, cost, workers, why, specs, lab_specs, next_up)
         # A new add-on replaces the one in the slot, which deals its 2 to
         # the base (UMR p. 9; the author, 2026-10-08) -- the same one again
-        # is no replacement.
+        # is no replacement. One the game has and the player does not is
+        # next up, so the panel shows it refused, with why (the author,
+        # 2026-12-17: a Heroes' Hall short of gold).
         why = ""
-        if building not in self.add_ons(player):
+        in_game = building in self.add_ons(player)
+        own = player.add_on is not None and player.add_on.slug == building
+        if not in_game:
             why = "the basic game builds the tower and the surplus alone"
-        elif player.add_on is not None and player.add_on.slug == building:
+        elif own:
             why = "it is already built"
         elif match is not None and self._teammate_has(match, player, building):
             # Rulebook p. 13: "a team may never have two of the same add-on".
             why = "your teammate has built it: a team never holds two of the same add-on"
         elif player.gold < cost:
             why = "not enough gold"
-        return BuildOption(building, cost, 0, why, specs, lab_specs)
+        return BuildOption(building, cost, 0, why, specs, lab_specs, in_game and not own)
 
     def _teammate_has(self, match: MatchState, player: PlayerState, building: str) -> bool:
         """Whether `player`'s teammate has `building` as their add-on,

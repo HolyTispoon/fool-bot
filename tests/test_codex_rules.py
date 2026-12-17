@@ -11,8 +11,8 @@ import ast
 import unittest
 from pathlib import Path
 
-from codex.components import PATROL_SLOTS
-from codex.engine import GOLD_CAP, RulesEngine
+from codex.components import PATROL_SLOTS, AddOnState
+from codex.engine import ADD_ONS, GOLD_CAP, TECH_BUILDINGS, RulesEngine
 from codex.flow import StepResult, actions, board, combat, resolve, turn
 from codex.flow import driver
 from codex.game import RuleRefusal
@@ -301,6 +301,25 @@ class BuildingTests(unittest.TestCase):
         player.workers = 9
         self.assertIn("needs 10 workers", engine.build_option(player, "tech3").why_not)
 
+    def test_an_add_on_short_of_gold_says_why(self) -> None:
+        """Every add-on the game has and the player does not is next up,
+        so the panel shows it refused with why -- a Heroes' Hall short of
+        gold (the author, 2026-12-17) -- and never the one already built,
+        nor the standard game's two in the basic game."""
+        engine, game, match = new_game(teams=(("fire", "anarchy", "blood"), ("feral", "growth", "balance")))
+        begin(engine, game, match)
+        player = match.player(1)
+        player.gold = 1
+        player.add_on = AddOnState("tower", hp=2)
+        option = {row.building: row for row in engine.legal_actions(match).buildings}
+        self.assertEqual(option["heroes_hall"].why_not, "not enough gold")
+        self.assertEqual([name for name in ADD_ONS if option[name].next_up],
+                         ["surplus", "heroes_hall", "tech_lab"])
+        self.assertFalse(engine.build_option(player, "tower").next_up)
+        engine, game, match = main_phase()
+        match.player(1).gold = 0
+        self.assertFalse(engine.build_option(match.player(1), "heroes_hall").next_up)
+
     def test_the_next_tech_building_up_says_why_it_waits(self) -> None:
         """The next tech building up is the first not standing, or one
         above a building its player has had: a destroyed Tech I is
@@ -310,13 +329,14 @@ class BuildingTests(unittest.TestCase):
         player = match.player(1)
         player.gold, player.workers = 20, 5
         option = {row.building: row for row in engine.legal_actions(match).buildings}
-        self.assertEqual([name for name, row in option.items() if row.next_up], ["tech1"])
+        self.assertEqual([name for name, row in option.items() if row.next_up and name in TECH_BUILDINGS],
+                         ["tech1"])
         self.assertEqual(option["tech1"].why_not, "needs 6 workers")
         player.workers = 10
         built(match, 1, "tech1").destroyed = True
         built(match, 1, "tech2").destroyed = True
         option = {row.building: row for row in engine.legal_actions(match).buildings}
-        self.assertEqual([name for name, row in option.items() if row.next_up],
+        self.assertEqual([name for name, row in option.items() if row.next_up and name in TECH_BUILDINGS],
                          ["tech1", "tech2", "tech3"])
         self.assertTrue(option["tech1"].allowed)
         self.assertEqual(option["tech2"].why_not, "Tech I is destroyed")
