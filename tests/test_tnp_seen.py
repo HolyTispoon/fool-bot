@@ -1,14 +1,16 @@
 """
-The units each seat has been seen with (`MatchState.seen`,
+Each seat's open information on the table (`tnp.briefs.SeatInfo`), and
+the units each seat has been seen with (`MatchState.seen`,
 `tnp.turn.units_seen`): what March showed this turn, the most of each
 unit any turn showed, and the dead a battle's outcome reports --
-docs/design/tnp.md, "The units seen".
+docs/design/tnp.md, "In the open, units seen, and `/tnp show_game`".
 """
 
 from __future__ import annotations
 
 import unittest
 
+from tnp.briefs import map_brief
 from tnp.turn import Seen, fold_seen, note_losses, shown_this_turn, units_seen
 
 from tnp_battles import fight, stage
@@ -59,6 +61,27 @@ class ShownThisTurnTests(unittest.TestCase):
 
     def test_nothing_seen_reads_empty(self) -> None:
         self.assertEqual(units_seen(self.match), {})
+
+
+class OpenInformationTests(unittest.TestCase):
+    def test_what_is_built_is_open_and_what_is_placed_is_not(self) -> None:
+        """TNP 2.4: a seat's finished facilities and upgrades are open
+        information; what its Infrastructure places is not, until
+        Production and Trade finishes it."""
+        _, _, match = opening()
+        match.seat("blue").built.append("factory")
+        match.seat("blue").queued.append("airport")
+        match.seat("blue").plan = {"structures": ["airport"], "build": {"tank": 1}}
+        blue = next(info for info in map_brief(match).seats if info.seat == "blue")
+        self.assertEqual(blue.built, ("barracks", "base_defenses", "factory"))
+        self.assertEqual(blue.pool["materials"], 5)
+
+    def test_the_advanced_game_keeps_its_minerals_and_tech_facilities_hidden(self) -> None:
+        _, _, match = opening(advanced=True)
+        match.seat("green").tech.append("anything")
+        green = next(info for info in map_brief(match).seats if info.seat == "green")
+        self.assertEqual(set(green.pool), {"materials", "gold"})
+        self.assertNotIn("anything", green.built)
 
 
 class BattleLossesTests(unittest.TestCase):

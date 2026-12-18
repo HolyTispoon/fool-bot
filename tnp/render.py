@@ -236,9 +236,11 @@ MAP_LEGEND = 76
 PILE_CARD_H = 112
 PILE_PITCH = 128
 PILE_HEADING = 56
-#: The band of each seat's open information under the map's legend.
-SEAT_CARD_H = 164
-SEAT_BAND = PILE_HEADING + SEAT_CARD_H + 20
+#: The band of each seat's open information under the map's legend: a
+#: card a seat, as tall as its rows of words need (`_seat_rows`).
+SEAT_CARD_TOP = 98
+SEAT_ROW = 30
+SEAT_BAND_PAD = 20
 
 
 @lru_cache(maxsize=1)
@@ -356,7 +358,9 @@ def render_map(catalog: Catalog, brief: MapBrief) -> bytes:
     card_w = (map_w - 2 * card_gap) / 3
     pile_rows = -(-len(brief.revealed) // 3)
     piles_h = (PILE_HEADING + pile_rows * PILE_PITCH) if brief.revealed else 0
-    seats_h = SEAT_BAND if brief.seats else 0
+    seat_w = (map_w - card_gap) / 2
+    seat_card_h = max((_seat_card_height(catalog, info, seat_w) for info in brief.seats), default=0)
+    seats_h = (PILE_HEADING + seat_card_h + SEAT_BAND_PAD) if brief.seats else 0
     height = MAP_HEADER + map_h + MAP_LEGEND + seats_h + piles_h + MAP_MARGIN
 
     image = Image.new("RGB", (width * s, height * s), WHITE)
@@ -416,9 +420,9 @@ def render_map(catalog: Catalog, brief: MapBrief) -> bytes:
     if brief.seats:
         y0 = oy + map_h + MAP_LEGEND
         draw.text((ox * s, (y0 + 34) * s), "In the open", font=font(32 * s), fill=INK, anchor="ls")
-        seat_w = (map_w - card_gap) / 2
         for index, info in enumerate(brief.seats):
-            _seat_card(draw, catalog, info, ox + index * (seat_w + card_gap), y0 + PILE_HEADING, seat_w, s)
+            _seat_card(draw, catalog, info, ox + index * (seat_w + card_gap), y0 + PILE_HEADING, seat_w,
+                       seat_card_h, s)
 
     # The piles March has revealed.
     if brief.revealed:
@@ -444,18 +448,39 @@ def render_map(catalog: Catalog, brief: MapBrief) -> bytes:
     return _png(image.resize((width, height), Image.LANCZOS))
 
 
+def _seat_rows(catalog: Catalog, info: SeatInfo, width: float, s: float = 1) -> list[str]:
+    """A seat card's lines under its pool: what it has built, then the
+    units March has shown of it this turn, each wrapped to the card."""
+    face = font(22 * s, bold=False)
+    order = {slug: index for index, slug in enumerate([*catalog.facilities, *catalog.upgrades])}
+    built = sorted(info.built, key=lambda slug: order.get(slug, len(order)))
+    rows: list[str] = []
+    if built:
+        rows += _wrap("Built: " + " · ".join(catalog.name(slug) for slug in built), face, (width - 36) * s)
+    if info.shown:
+        rows += _wrap(f"Shown this turn: {_units_words(catalog, info.shown)}", face, (width - 36) * s)
+    return rows
+
+
+def _seat_card_height(catalog: Catalog, info: SeatInfo, width: float) -> float:
+    return SEAT_CARD_TOP + SEAT_ROW * len(_seat_rows(catalog, info, width)) + 14
+
+
 def _seat_card(draw: ImageDraw.ImageDraw, catalog: Catalog, info: SeatInfo, x: float, y: float,
-               width: float, s: float) -> None:
-    """One seat's open information, in its colour: its pool as the board
-    draws it, a mark and a number a kind; the tokens it has harvested of
-    the 49 that win; and the units March has shown of it this turn."""
+               width: float, height: float, s: float) -> None:
+    """One seat's open information, in its colour: the tokens it has
+    harvested of the 49 that win; its pool as the board draws it, a mark
+    and a number a kind; what it has built; and the units March has shown
+    of it this turn."""
     colours = SEAT_COLOURS[info.seat]
-    draw.rounded_rectangle((x * s, y * s, (x + width) * s, (y + SEAT_CARD_H) * s), radius=10 * s,
+    draw.rounded_rectangle((x * s, y * s, (x + width) * s, (y + height) * s), radius=10 * s,
                            fill=WHITE, outline=colours["strong"], width=3 * s)
     _shield(draw, info.seat, ((x + 16) * s, (y + 14) * s), 34 * s)
     draw.text(((x + 56) * s, (y + 31) * s), _seat_word(info.seat), font=font(30 * s), fill=colours["ink"],
               anchor="lm")
     label, value = font(22 * s, bold=False), font(26 * s)
+    draw.text(((x + width - 18) * s, (y + 31) * s), f"Harvested {info.harvested} of {HARVEST_TO_WIN}",
+              font=value, fill=colours["ink"], anchor="rm")
     # The pool.
     px, row_y, icon = x + 18, y + 66, 30
     for key in POOL:
@@ -467,16 +492,9 @@ def _seat_card(draw: ImageDraw.ImageDraw, catalog: Catalog, info: SeatInfo, x: f
         number = str(int(info.pool[key])) + {"materials": " materials", "gold": " gold"}.get(key, "")
         draw.text((px * s, row_y * s), number, font=value, fill=INK, anchor="lm")
         px += value.getlength(number) / s + 22
-    draw.text(((x + width - 18) * s, (y + 31) * s), f"Harvested {info.harvested} of {HARVEST_TO_WIN}",
-              font=value, fill=colours["ink"], anchor="rm")
-    # The units shown this turn.
-    if not info.shown:
-        return
-    rows = _wrap(f"Shown this turn: {_units_words(catalog, info.shown)}", label, (width - 36) * s)
-    if len(rows) > 2:
-        rows = rows[:1] + [_fit(" ".join(rows[1:]), label, (width - 36) * s)]
-    for line_no, text in enumerate(rows):
-        draw.text(((x + 18) * s, (y + 110 + line_no * 30) * s), text, font=label, fill=SOFT_INK, anchor="lm")
+    for line_no, text in enumerate(_seat_rows(catalog, info, width, s)):
+        draw.text(((x + 18) * s, (y + SEAT_CARD_TOP + SEAT_ROW / 2 + line_no * SEAT_ROW) * s), text,
+                  font=label, fill=SOFT_INK, anchor="lm")
 
 
 def _spot_badge(draw: ImageDraw.ImageDraw, pile: Pile, at: tuple[float, float], size: float) -> None:

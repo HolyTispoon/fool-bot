@@ -707,12 +707,16 @@ far".
   pool -- open information before Infrastructure (TNP 2.2), and every
   spend and trade after it is narrated; in the advanced game materials
   and gold alone, since the minerals are the hand's cards (TNP 8.1) --
-  the tokens it has harvested of the 49 that win (TNP 1.3), and the
+  the tokens it has harvested of the 49 that win (TNP 1.3), **what it
+  has built** -- its finished facilities and upgrades, open information
+  since the author's answer on PR #745 (2026-12-18, TNP 2.4) -- and the
   units March has shown of it this turn (`tnp.turn.shown_this_turn`).
-  Nothing of a plan, a queue or the units at the base: those stay behind
-  the screen (TNP 1.2, 5.3). The built facilities are not in it either:
-  the rules keep the player board behind the screen, the pool alone
-  outside it. `render_attack` draws the same brief and ignores the band.
+  Nothing of a plan, a queue, a tech facility (TNP 8.4) or the units at
+  the base: those stay behind the screen (TNP 1.2, 5.3). The built list
+  is the seat's `built` as it stands, so a facility Infrastructure
+  placed shows only once Production and Trade has finished it, and a
+  card is as tall as its wrapped rows need. `render_attack` draws the
+  same brief and ignores the band.
 - **Units seen** (`TableView`, anyone's, answered privately) is the
   game's record of what it has shown of each seat, unit by unit: the
   most of that unit March showed in one turn, that turn, and how many

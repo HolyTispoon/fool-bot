@@ -62,7 +62,8 @@ class SeatInfo:
     """What everybody may know of one seat, beside the map: its pool --
     open information before Infrastructure (TNP 2.2), and whose spending
     and trades the narration says -- the tokens it has taken off the map
-    (TNP 1.3), and the units March has shown of it this turn."""
+    (TNP 1.3), the units March has shown of it this turn, and what it has
+    built (TNP 2.4)."""
 
     seat: str
     #: The pool by `POOL` key; in the advanced game materials and gold
@@ -72,6 +73,10 @@ class SeatInfo:
     #: The seat's units March has shown this turn, by unit
     #: (`tnp.turn.shown_this_turn`).
     shown: Mapping[str, int] = field(default_factory=dict)
+    #: Its finished facilities and upgrades, by slug -- open information
+    #: (TNP 2.4); never what this turn's Infrastructure placed, nor a
+    #: tech facility (TNP 8.4).
+    built: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -125,7 +130,12 @@ def opening_map(catalog: Catalog) -> MapBrief:
             slug: {key: int(area.resources.get(key, 0)) for key in RESOURCES}
             for slug, area in catalog.areas.items() if not area.is_base
         },
-        seats=tuple(SeatInfo(seat=seat, pool=dict(pool)) for seat in SEATS),
+        seats=tuple(
+            SeatInfo(seat=seat, pool=dict(pool), built=tuple(
+                slug for slug, facility in catalog.facilities.items() if facility.built_at_start
+            ))
+            for seat in SEATS
+        ),
     )
 
 
@@ -172,8 +182,8 @@ def map_brief(match: "MatchState", caption: str = "") -> MapBrief:
 
 def seat_infos(match: "MatchState") -> tuple[SeatInfo, ...]:
     """Each seat's open information (`SeatInfo`): read off its pool, its
-    harvest and `MatchState.revealed`, never its plan, queue or units at
-    the base."""
+    harvest, `MatchState.revealed` and what it has finished building,
+    never its plan, queue, tech facilities or units at the base."""
     from tnp.battle import SEATS
     from tnp.turn import shown_this_turn
 
@@ -185,6 +195,7 @@ def seat_infos(match: "MatchState") -> tuple[SeatInfo, ...]:
             pool={key: int(match.seat(seat).pool.get(key, 0)) for key in keys},
             harvested=int(match.seat(seat).harvested),
             shown=dict(shown.get(seat, {})),
+            built=tuple(match.seat(seat).built),
         )
         for seat in SEATS if seat in match.seats
     )

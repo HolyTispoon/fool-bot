@@ -29,8 +29,9 @@ class TnpMapPictureTests(unittest.TestCase):
     def test_the_opening_map(self) -> None:
         image = picture(render_map(catalog(), opening_map(catalog())))
         self.assertEqual(image.format, "PNG")
-        # The map, its legend, and each seat's open information.
-        self.assertEqual(image.size, (1627, 1282 + 240))
+        # The map, its legend, and each seat's open information: its
+        # heading, the pool, and one row of what is built.
+        self.assertEqual(image.size, (1627, 1282 + 56 + 98 + 30 + 14 + 20))
 
     def test_the_map_alone_has_no_band_for_the_seats(self) -> None:
         brief = MapBrief(resources=opening_map(catalog()).resources)
