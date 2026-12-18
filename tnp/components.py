@@ -305,6 +305,13 @@ class MatchState:
     #: each `{"seat", "area", "spot", "units"}` -- the public record the
     #: map's piles are drawn from (`tnp.briefs.Pile`).
     revealed: list[dict] = field(default_factory=list)
+    #: **The units each seat has been seen with, in public, over the
+    #: game**: by seat, then unit, `{"most": n, "turn": t, "lost": n}` --
+    #: the most of that unit March showed in one turn, the turn it did,
+    #: and how many of it battles have killed. This turn's showing is
+    #: folded in at Cleanup; `tnp.turn.units_seen` reads both. Public
+    #: by construction: it holds nothing March and battles did not show.
+    seen: dict[str, dict[str, dict]] = field(default_factory=dict)
     #: The seat that won, and how (`WON_BY_BASE`, `WON_BY_HARVEST`).
     winner: Optional[str] = None
     won_by: Optional[str] = None
@@ -357,6 +364,7 @@ MATCH_SAVED_FIELDS: tuple[SavedField, ...] = (
     SavedField("attacks", factory=dict, write=_copy, read=_copy),
     SavedField("resolving", write=_copy, read=_copy),
     SavedField("revealed", factory=list, write=_copy, read=_copy),
+    SavedField("seen", factory=dict, write=_copy, read=_copy),
     SavedField("winner"),
     SavedField("won_by"),
     SavedField("advanced", default=False),

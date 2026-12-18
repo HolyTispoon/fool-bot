@@ -43,6 +43,8 @@ from tnp.flow.result import StepResult
 from tnp.game import RuleRefusal
 from tnp.turn import (
     area_order,
+    fold_seen,
+    note_losses,
     base_of,
     check_plan,
     check_trade,
@@ -496,6 +498,7 @@ def settle_battle(engine: "RulesEngine", game, match: MatchState, lead_in: str =
     is_base = engine.catalog.areas[area].is_base
     result = StepResult(narration=[lead_in] if lead_in else [], board_changed=True)
     winner = outcome["winner"]
+    note_losses(match, outcome.get("lost") or {})
     for seat in SEATS:
         survivors = outcome["survivors"].get(seat, {})
         units = {slug: row["count"] for slug, row in survivors.items()}
@@ -877,6 +880,7 @@ def cleanup(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
             _home(match, seat, piles.pop(seat).units)
         if not piles:
             del match.spots[area]
+    fold_seen(match)
     match.revealed = []
     match.attacks = {}
     for seat in SEATS:

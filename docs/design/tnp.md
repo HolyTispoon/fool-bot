@@ -669,8 +669,9 @@ rollover match -- and from the Codex bot's.
   the turn and the phase, and in a phase both seats answer at once,
   each seat "is planning", "has locked in", or, in the trade, "has
   nothing to trade". Who is asked is read off `pending_prompts`, the one
-  reading, and nothing of a plan is read at all. **My board**
-  (`TableView`, persistent) is its one button. Since step 6 it is
+  reading, and nothing of a plan is read at all. **My board** and
+  **Units seen** (`TableView`, persistent; below, "In the open") are its
+  buttons, and the map carries each seat's open information. Since step 6 it is
   edited through `BoardRefresher`'s gate (below, "The turn on Discord").
 - **The seat tokens are rendered at the door** (`cogs/tnp_helpers.py`,
   `TnpTokens`): `{seat:blue}` is "**Blue** (Alice)", the seat and its
@@ -693,6 +694,49 @@ rollover match -- and from the Codex bot's.
 **The hub's TNP button** is in [hub-and-lobby.md](hub-and-lobby.md): it
 finds this cog by name and calls `open_lobby`, so it opens a lobby where
 Codex's button can only name a command.
+
+### In the open, units seen, and `/tnp show_game`
+
+The author, 2026-12-18: the board "should show all the public
+information about the units each player has", read as **what is public
+now, with no rule changed**, and "a button to show all units seen so
+far".
+
+- **In the open** is a band on the table's map under its legend, a
+  card a seat (`MapBrief.seats`, `SeatInfo`, built by `seat_infos`): its
+  pool -- open information before Infrastructure (TNP 2.2), and every
+  spend and trade after it is narrated; in the advanced game materials
+  and gold alone, since the minerals are the hand's cards (TNP 8.1) --
+  the tokens it has harvested of the 49 that win (TNP 1.3), **what it
+  has built** -- its finished facilities and upgrades, open information
+  since the author's answer on PR #745 (2026-12-18, TNP 2.4) -- and the
+  units March has shown of it this turn (`tnp.turn.shown_this_turn`).
+  Nothing of a plan, a queue, a tech facility (TNP 8.4) or the units at
+  the base: those stay behind the screen (TNP 1.2, 5.3). The built list
+  is the seat's `built` as it stands, so a facility Infrastructure
+  placed shows only once Production and Trade has finished it, and a
+  card is as tall as its wrapped rows need. `render_attack` draws the
+  same brief and ignores the band.
+- **Units seen** (`TableView`, anyone's, answered privately) is the
+  game's record of what it has shown of each seat, unit by unit: the
+  most of that unit March showed in one turn, that turn, and how many
+  battles have killed (`MatchState.seen`, read by `tnp.turn.units_seen`
+  with this turn's March folded in). A record of what was shown, never
+  a reckoning of what a seat holds now: a player draws that conclusion.
+  "The most in one turn" rather than every showing added, because the
+  counters are interchangeable and the same units are shown turn after
+  turn; within one March, at each area the most of a unit any pile
+  there showed counts once, since an attack's survivors stay in its
+  defense spot and a later battle there shows them again. Losses come
+  from the battle itself (`BattleState.lost`, `outcome["lost"]`, as the
+  losses come off), not from the revealed piles, so an emergency base
+  defense's dead count too. The record starts with this change: a game
+  already being played has seen nothing before it.
+- **`/tnp show_game`**, in the game's channel, anyone's: the map, the
+  table's lines and the table's two buttons, ephemeral unless `public`.
+  The interaction's own response, so it spends nothing from the
+  channel's bucket, and never the table the gate edits: a public one is
+  a picture of that moment.
 
 ## Hidden information on Discord
 
@@ -739,8 +783,15 @@ controls are `cogs/tnp_views/panel.py`'s, one view a turn prompt kind
 2026-11-06, replacing step 6's menus), but for the one list too long for
 a row of five: an attack's target, or a defense spot's territory, a menu
 that puts the territories a ground unit has a path to now first and
-marks the rest "No current path". A count is a row of its own -- what it
-reads, **−1**, **+1**, all of it, **0** -- and a row too long for five
+marks the rest "No current path". **A unit to build is one button, each
+press one more** (the author, 2026-12-18: "the 'worker' button should
+just add workers and there should be a clear plan button to reset"):
+it reads the count planned, greys at the most its supply and facility
+allow, the model refuses what the pool or the cap cannot take, and
+**Clear Infrastructure** is the reset -- the −1/+1 row under a picked
+unit cost a click to pick and a click to count, for the one direction
+that is nearly always wanted. A deployment count is still a row of its
+own -- what it reads, **−1**, **+1**, all of it, **0** -- and a row too long for five
 buttons pages with a **▶**.
 
 **The plan is two steps, each with its own picture** (the author,
@@ -878,7 +929,13 @@ taken the revealed piles off it.
 - **The cog posts one message an attack spot** (`messages_for`): the
   groups of one part together, with **a picture for each attack in it**
   (`tnp.render.render_attack`, below), then one message for the rest -- March's end, Production,
-  the trades, Cleanup -- without a picture, the table carrying the map.
+  the trades, Cleanup. **Where that message opens the next turn it
+  carries the map the turn opens on** (`tnp-map-turn-<n>.png`; the
+  author, 2026-12-18: "post a map after trading and production and
+  before the next round's infrastructure"), so the channel's history
+  holds the position each turn started from, which the table, edited in
+  place, does not. An upload on a send the lines cost anyway: no
+  request more.
   The reveal's lines lead into the first spot's. A message ends on what
   is asked now: a seat's March question with its ask, or both seats'
   plans or trades, and where they are answered -- **My board** on the

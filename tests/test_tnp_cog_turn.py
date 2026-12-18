@@ -136,13 +136,18 @@ class Turn:
         return view, call
 
     async def build(self, view, unit: str, count: int):
-        """① Infrastructure: `count` of `unit` built, by its button and +1."""
+        """① Infrastructure: `count` of `unit` built, its button pressed
+        once a unit -- **Clear** first where the plan already holds more."""
         if not self.has(view, ("build", unit)):
             view, _ = await self.click(view, ("step", "infrastructure"))
-        view, call = await self.click(view, ("build", unit))
         plan = self.match().seat(view.seat).plan or {}
-        view, last = await self.count_to(view, (plan.get("build") or {}).get(unit, 0), count)
-        return view, last or call
+        if (plan.get("build") or {}).get(unit, 0) > count:
+            view, _ = await self.click(view, ("clear",))
+            plan = self.match().seat(view.seat).plan or {}
+        call = None
+        for _ in range(count - (plan.get("build") or {}).get(unit, 0)):
+            view, call = await self.click(view, ("build", unit))
+        return view, call
 
     async def deploy(self, view, pile: str, units: dict, target=None):
         """② Deployment: a pile -- an attack spot, "base", or the next
@@ -238,7 +243,7 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         view, call = await turn.build(view, "worker", 1)
         self.assertEqual([one.filename for one in call.last()[2]["attachments"]], ["tnp-board-blue.png"])
         # A click that changes nothing the picture shows draws nothing.
-        view, call = await turn.click(view, ("build", "mercenary"))
+        view, call = await turn.click(view, ("step", "infrastructure"))
         self.assertEqual(call.last()[0], "response.edit")
         view, call = await turn.click(view, ("step", "deployment"))
         self.assertEqual([one.filename for one in call.last()[2]["attachments"]], ["tnp-deployment-blue.png"])
@@ -247,10 +252,9 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         turn = self.turn
         view, _ = await turn.my_board("blue")
         view, _ = await turn.build(view, "worker", 4)
-        view, _ = await turn.click(view, ("build", "mercenary"))
         self.assertEqual(turn.match().seat("blue").plan["build"], {"worker": 4})
         # Four Workers and a Mercenary is five from a Barracks of four.
-        view, call = await turn.click(view, ("count", "+1"))
+        view, call = await turn.click(view, ("build", "mercenary"))
         self.assertIn("**Not done:**", call.text())
         self.assertIn("TNP 2.4", call.text())
         self.assertEqual(turn.match().seat("blue").plan["build"], {"worker": 4})
@@ -294,7 +298,7 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
     async def test_somebody_else_s_panel_answers_nobody_else(self) -> None:
         turn = self.turn
         view, _ = await turn.my_board("blue")
-        item = find_button(view, ("count", "+1"))
+        item = find_button(view, ("build", "worker"))
         call = turn.interaction(turn.green)
         call.data = {"custom_id": item.custom_id, "component_type": 2}
         await view._scheduled_task(item, call)
@@ -397,6 +401,10 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         traded = len(turn.channel.requests)
         _, call = await turn.click(green_trade, ("lock",))
         (last,) = [one[2]["content"] for one in turn.channel.since(traded) if one[0] == "send"]
+        # The message that opens turn 2 carries the map it opens on.
+        (opened,) = [[one.filename for one in kwargs.get("files", [])]
+                     for kind, _, kwargs in turn.channel.since(traded) if kind == "send"]
+        self.assertEqual(opened, ["tnp-map-turn-2.png"])
         self.assertIn("**Blue** (Alice) trades 3 blue minerals for 6 materials.", last)
         self.assertIn("**Green** (Bob) trades 3 blue minerals for 3 gold.", last)
         self.assertIn("Turn 2: Infrastructure and Deployment.", last)

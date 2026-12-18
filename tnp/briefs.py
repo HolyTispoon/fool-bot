@@ -58,6 +58,28 @@ class Pile:
 
 
 @dataclass(frozen=True)
+class SeatInfo:
+    """What everybody may know of one seat, beside the map: its pool --
+    open information before Infrastructure (TNP 2.2), and whose spending
+    and trades the narration says -- the tokens it has taken off the map
+    (TNP 1.3), the units March has shown of it this turn, and what it has
+    built (TNP 2.4)."""
+
+    seat: str
+    #: The pool by `POOL` key; in the advanced game materials and gold
+    #: alone, the minerals being the cards in the seat's hand (TNP 8.1).
+    pool: Mapping[str, int] = field(default_factory=dict)
+    harvested: int = 0
+    #: The seat's units March has shown this turn, by unit
+    #: (`tnp.turn.shown_this_turn`).
+    shown: Mapping[str, int] = field(default_factory=dict)
+    #: Its finished facilities and upgrades, by slug -- open information
+    #: (TNP 2.4); never what this turn's Infrastructure placed, nor a
+    #: tech facility (TNP 8.4).
+    built: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class MapBrief:
     """The map as everybody may see it."""
 
@@ -70,6 +92,9 @@ class MapBrief:
     stranded: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: The piles March has revealed so far, in the order it revealed them.
     revealed: tuple[Pile, ...] = ()
+    #: Each seat's open information, for the table (`SeatInfo`); none
+    #: for a picture that is the map alone.
+    seats: tuple[SeatInfo, ...] = ()
     #: A line under the title -- the turn and the phase -- worded by the
     #: model; empty for none.
     caption: str = ""
@@ -95,13 +120,22 @@ class BoardBrief:
 
 
 def opening_map(catalog: Catalog) -> MapBrief:
-    """The map at setup: every territory neutral, with its tokens
-    (TNP 3)."""
+    """The map at setup: every territory neutral, with its tokens, and
+    each seat's opening pool beside it (TNP 3) -- the basic game's."""
+    from tnp.battle import SEATS
+
+    pool = {key: int(catalog.board["starting"]["pool"].get(key, 0)) for key in POOL}
     return MapBrief(
         resources={
             slug: {key: int(area.resources.get(key, 0)) for key in RESOURCES}
             for slug, area in catalog.areas.items() if not area.is_base
         },
+        seats=tuple(
+            SeatInfo(seat=seat, pool=dict(pool), built=tuple(
+                slug for slug, facility in catalog.facilities.items() if facility.built_at_start
+            ))
+            for seat in SEATS
+        ),
     )
 
 
@@ -141,7 +175,29 @@ def map_brief(match: "MatchState", caption: str = "") -> MapBrief:
         revealed=tuple(
             Pile(one["seat"], one["area"], one["spot"], dict(one["units"])) for one in match.revealed
         ),
+        seats=seat_infos(match),
         caption=caption,
+    )
+
+
+def seat_infos(match: "MatchState") -> tuple[SeatInfo, ...]:
+    """Each seat's open information (`SeatInfo`): read off its pool, its
+    harvest, `MatchState.revealed` and what it has finished building,
+    never its plan, queue, tech facilities or units at the base."""
+    from tnp.battle import SEATS
+    from tnp.turn import shown_this_turn
+
+    shown = shown_this_turn(match)
+    keys = ("materials", "gold") if match.advanced else POOL
+    return tuple(
+        SeatInfo(
+            seat=seat,
+            pool={key: int(match.seat(seat).pool.get(key, 0)) for key in keys},
+            harvested=int(match.seat(seat).harvested),
+            shown=dict(shown.get(seat, {})),
+            built=tuple(match.seat(seat).built),
+        )
+        for seat in SEATS if seat in match.seats
     )
 
 

@@ -198,6 +198,12 @@ Vassal module give them; `tnp/data/human_board.json` keeps them.
 - **The Barracks** builds one of its two upgraded units, Stealth or
   Cyborg, not both, until its infrastructure upgrade, which "enables a
   second upgrade" (the author, 2026-11-05).
+- **What a seat has built is open information** (the author,
+  2026-12-18): its finished production facilities and their upgrades,
+  the Command and Control CPU among them, are seen by both seats. What
+  its Infrastructure places stays behind the screen until Production
+  and Trade finishes it (5.2, 5.9), and the advanced game's tech
+  facilities stay behind it (8.4).
 - **At most 8 Smart Mines and Rocket Launchers may be deployed
   together** -- the board's "can only deploy 8 total unupgraded base
   defense units (Rocket + Mines)".
@@ -999,3 +1005,7 @@ One line per change, dated, with where it came from.
   sheet's Humans tab.)
 - 2026-11-06: A base card's hits may destroy the Command and Control
   CPU, as they may a facility's upgrade -- 6.9. (The author, in chat.)
+- 2026-12-18: What a seat has built -- its finished facilities and
+  upgrades -- is open information, beside the pool; what Infrastructure
+  places is hidden until Production and Trade, and tech facilities stay
+  behind the screen -- 2.4. (The author, in chat, on PR #745.)

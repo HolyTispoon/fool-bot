@@ -1025,6 +1025,9 @@ def close_group(engine: "RulesEngine", game, match: "MatchState", lead_in: str =
             force.count -= 1
         if force.count < before and has_trait(engine, battle, force, "mechanical"):
             salvaged += before - force.count
+        if force.count < before:
+            killed = battle.lost.setdefault(force.seat, {})
+            killed[force.unit] = killed.get(force.unit, 0) + before - force.count
         if force.count < before or force.damaged > hurt:
             gone = before - force.count
             words = f"{tokens.seat(force.seat)} loses {_count(gone, force.unit)}" if gone else ""
@@ -1191,6 +1194,7 @@ def finish(engine: "RulesEngine", battle: BattleState, result: StepResult,
         "destroyed": battle.destroyed,
         "survivors": survivors,
         "withdrawn": {seat: dict(units) for seat, units in battle.withdrawn.items()},
+        "lost": {seat: dict(units) for seat, units in battle.lost.items()},
         "home": home,
         "gains": dict(battle.effects.get("gains", {})),
     }

@@ -184,6 +184,33 @@ def table_lines(engine: "RulesEngine", game, match: "MatchState") -> list[str]:
     return lines
 
 
+def seen_lines(seen) -> list[str]:
+    """
+    **Units seen**, public: each seat's units the game has shown, by
+    unit -- the most March showed in one turn, and that turn, and how
+    many battles have killed (`tnp.turn.units_seen`). A record of what
+    was shown, never of what a seat holds now.
+    """
+    from tnp.battle import SEATS
+
+    lines = ["**Units seen so far**: the most of each unit March has shown in one turn, "
+             "and how many battles have killed."]
+    for seat in SEATS:
+        units = seen.get(seat, {})
+        lines.append(f"{tokens.seat(seat)}:")
+        if not units:
+            lines.append("- Nothing shown yet.")
+            continue
+        for slug, one in units.items():
+            parts = []
+            if one.most:
+                parts.append(f"{one.most} shown in turn {one.turn}")
+            if one.lost:
+                parts.append(f"{one.lost} killed in battle")
+            lines.append(f"- {tokens.unit(slug)}: {'; '.join(parts)}")
+    return lines
+
+
 def pool_text(pool: Mapping[str, int]) -> str:
     """"5 materials, 0 gold, 1 blue mineral, 0 orange minerals, 0 gems"
     -- every part, a 0 included, since the pool is the seat's to spend."""

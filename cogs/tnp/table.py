@@ -7,8 +7,10 @@ Discord"):
   server from the lobby to the end, as Codex's is: what is hidden is
   never in it, so a watcher sees the table and nothing more.
 - **The table** is the one public message: the map (`tnp.briefs.map_brief`,
-  public by construction), the turn and the phase, and who has locked in
-  (`tnp.formatting.table_lines`), with **My board** under it.
+  public by construction -- each seat's open information beside it), the
+  turn and the phase, and who has locked in (`tnp.formatting.table_lines`),
+  with **My board** and **Units seen** under it. `/tnp show_game` shows
+  the same to whoever asks, ephemeral unless `public`.
 - **A panel** is one seat's, ephemeral, to its player alone, and its
   controls: `cogs/tnp/turns.py`.
 
@@ -30,9 +32,10 @@ from cogs.tnp_helpers import UNAVAILABLE, channel_name, lobby_channel_name, tnp_
 from cogs.tnp.turns import MAP_FILENAME
 from cogs.tnp_views import LobbyView, TableView, send_ephemeral
 from tnp.briefs import map_brief
-from tnp.formatting import map_caption, table_lines
+from tnp.formatting import map_caption, seen_lines, table_lines
 from tnp.game import GameStatus, RuleRefusal, TnpGame
 from tnp.render import render_map
+from tnp.turn import units_seen
 
 LOGGER = logging.getLogger(__name__)
 
@@ -218,6 +221,50 @@ class TableMixin:
         self.boards.forget(game)
         self.boards.posted(channel, game, message, png, text)
         return message
+
+    # -- Units seen and /tnp show_game ----------------------------------------
+
+    async def send_units_seen(self, interaction: discord.Interaction, game: TnpGame) -> None:
+        """**Units seen**, to the clicker alone: the model's lines over
+        `units_seen`, public by construction."""
+        try:
+            match = self.service.load(game)
+        except Exception:
+            LOGGER.exception("TNP game %s: the units seen could not be read.", game.game_id)
+            await send_ephemeral(interaction, "This game's position could not be read.")
+            return
+        text = "\n".join(self.render_text(line, game) for line in seen_lines(units_seen(match)))
+        await send_ephemeral(interaction, text[:2000])
+
+    @app_commands.command(name="show_game", description="Show this channel's TNP game: the map, the table and its buttons.")
+    @app_commands.describe(public="Post it in the channel for everybody (default: only you see it).")
+    async def show_game(self, interaction: discord.Interaction, public: bool = False) -> None:
+        """
+        The table as it stands, to whoever asks -- the map with each
+        seat's open information, the table's lines, **My board** and
+        **Units seen** -- anyone's, since all of it is public. Ephemeral
+        unless `public`; either way the interaction's own response, so it
+        spends nothing from the channel's bucket, and it is never the
+        table the gate keeps.
+        """
+        service = self.service
+        if service is None:
+            await send_ephemeral(interaction, UNAVAILABLE)
+            return
+        game = self.game_for_channel(interaction.channel_id)
+        if game is None or game.status is not GameStatus.PLAYING:
+            await send_ephemeral(interaction, "No TNP game is being played in this channel.")
+            return
+        await interaction.response.defer(ephemeral=not public, thinking=True)
+        match = service.load(game)
+        png = await asyncio.to_thread(render_map, self.catalog, map_brief(match, map_caption(match)))
+        await interaction.followup.send(
+            self.table_text(game, match),
+            file=discord.File(io.BytesIO(png), filename=MAP_FILENAME),
+            view=TableView(self, game.game_id),
+            ephemeral=not public,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     # -- /tnp resume ---------------------------------------------------------
 
