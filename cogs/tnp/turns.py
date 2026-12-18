@@ -47,7 +47,7 @@ from tnp.flow.result import FollowOnStep
 from tnp.game import GameStatus, RuleRefusal, TnpGame
 from tnp.prompts import SIMULTANEOUS, Action, PendingPrompt, PromptKind, prompt_for
 from tnp.components import PLAN
-from tnp.turn import attack_spots, normal_plan, plan_cost
+from tnp.turn import attack_spots, normal_plan, plan_cost, pool_after_plan
 from tnp.render import render_attack, render_board, render_deployment, render_map, render_spots
 
 LOGGER = logging.getLogger(__name__)
@@ -251,7 +251,7 @@ class TurnMixin:
                          + " Once you lock in, the plan cannot be changed this turn.")
         lines += [
             f"{phase_heading(match)} -- your board, **{seat_word(seat)}**.",
-            f"Pool: {pool_text(match.seat(seat).pool)}.",
+            self.pool_line(match, seat),
         ]
         if prompt is None:
             if match.seat(seat).locked:
@@ -286,6 +286,16 @@ class TurnMixin:
             said = [f"{BATTLE_ELSEWHERE}" + (f": {link}" if link else ".")]
         lines += [self.render_text(line, game) for line in said]
         return fit("\n".join(lines))
+
+    def pool_line(self, match, seat: str) -> str:
+        """The panel's pool: while a plan is being made, the pool less what
+        it costs, as the board shows it -- nothing is paid until both seats
+        lock in (TNP 5.2) -- and otherwise the pool as it stands."""
+        pool = match.seat(seat).pool
+        after = pool_after_plan(self.engine, match, seat)
+        if all(int(after.get(key, 0)) == int(pool.get(key, 0)) for key in after):
+            return f"Pool: {pool_text(pool)}."
+        return f"Pool after your plan: {pool_text(after)}."
 
     def locked_plan_lines(self, match, seat: str) -> list[str]:
         """A locked seat's plan in words -- what it builds and places,

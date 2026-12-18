@@ -398,6 +398,26 @@ def plan_cost(engine: "RulesEngine", plan: Mapping, state: Optional[SeatState] =
     return Cost(materials, gold)
 
 
+def pool_after_plan(engine: "RulesEngine", match: MatchState, seat: str) -> dict[str, int]:
+    """
+    The seat's pool less what its saved plan's Infrastructure costs, while
+    the plan is still a plan (TNP 5.2): the one reading the panel's pool
+    line and the board's pool both show, so the pool goes down as the plan
+    is changed (the author, 2026-11-06). Nothing is paid until `reveal`;
+    outside Infrastructure and Deployment, or with no plan, the pool as it
+    stands.
+    """
+    from tnp.components import PLAN
+
+    state = match.seat(seat)
+    pool = {key: int(value) for key, value in state.pool.items()}
+    if match.phase == PLAN and state.plan:
+        cost = plan_cost(engine, normal_plan(state.plan), state)
+        pool["materials"] = pool.get("materials", 0) - cost.materials
+        pool["gold"] = pool.get("gold", 0) - cost.gold
+    return pool
+
+
 def stranded_areas(match: MatchState, seat: str) -> tuple[str, ...]:
     """The territories where a seat's stranded units stand (TNP 5.7), in
     number order: each keeps one of the three defense spots (TNP 2.5)."""

@@ -211,20 +211,18 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
     from tnp.components import PLAN
     from tnp.turn import supply_room
 
-    from tnp.turn import normal_plan, plan_cost
+    from tnp.turn import pool_after_plan
 
     state = match.seat(seat)
     queued_units = dict(state.queued_units)
     queued = set(state.queued)
-    pool = {key: int(state.pool.get(key, 0)) for key in POOL}
+    # What the plan's Infrastructure would leave: the pool the board
+    # shows goes down as the plan is changed (the author, 2026-11-06).
+    after = pool_after_plan(engine, match, seat)
+    pool = {key: int(after.get(key, 0)) for key in POOL}
     if match.phase == PLAN and state.plan:
         queued_units = dict(state.plan.get("build", {}))
         queued = set(state.plan.get("structures", []))
-        # What the plan's Infrastructure would leave: the pool the board
-        # shows goes down as the plan is changed (the author, 2026-11-06).
-        cost = plan_cost(engine, normal_plan(state.plan))
-        pool["materials"] -= cost.materials
-        pool["gold"] -= cost.gold
     room = supply_room(engine, match, seat)
     return BoardBrief(
         seat=seat,
