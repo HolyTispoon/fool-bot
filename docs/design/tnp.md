@@ -912,7 +912,7 @@ it, and a link is a second request after every upload. The table's
 first post is handed to the gate (`posted`), so the gate's first edit
 skips what is already up.
 
-**March, an attack spot a message.** The second lock-in runs the whole
+**March, an attack a message.** The second lock-in runs the whole
 turn the bot owes -- the reveal, every attack, Production, and where no
 seat has a token to trade, the trades and Cleanup -- in one call, so
 the service has to say where one attack spot ends and the next begins
@@ -931,9 +931,17 @@ taken the revealed piles off it.
   back the map's brief, public by construction), then runs on. An
   answer whose lines name a part is a group of its own, never the
   lead-in to the next part's.
-- **The cog posts one message an attack spot** (`messages_for`): the
-  groups of one part together, with **a picture for each attack in it**
-  (`tnp.render.render_attack`, below), then one message for the rest -- March's end, Production,
+- **The cog posts one message an attack** (`plan_posts`): the groups
+  of one part and one area together, with **that attack's picture
+  alone** (`tnp.render.render_attack`, below), **one picture a
+  message** (the author, 2026-12-18: "discord doesn't do a good job of
+  displaying images. so each march resolution should be posted
+  separately with its own image" -- several files on one message are
+  shown as a cramped grid). Until then a spot was one message carrying
+  every attack's picture and both deployment boards; the price of the
+  change is a send an attack and one a spot rather than one a spot,
+  which the channel's bucket absorbs as a few seconds' wait on a busy
+  March, never a failure. Then one message for the rest -- March's end, Production,
   the trades, Cleanup. **Where that message opens the next turn it
   carries the map the turn opens on** (`tnp-map-turn-<n>.png`; the
   author, 2026-12-18: "post a map after trading and production and
@@ -982,11 +990,13 @@ taken the revealed piles off it.
   small: the count, the name, the unit type's stripe. `scripts/render_tnp_sample.py`
   draws two (`attack-A-2.png`, one pile; `attack-B-9.png`, a defense
   and an attack).
-- **Both deployment boards go under each spot's message** (the author,
+- **Both deployment boards go on a message of their own after each
+  spot's attacks** ("Both deployment boards in attack A."; the author,
   2026-11-06: "a public view of the board during the march phase to see
   how many piles are there"): `render_spots` over `spots_brief`, kept
-  where the run stopped (`Picture.spots`) as the spot left it, after
-  that spot's attack pictures, in the same send. A row a seat, a box a
+  where the run stopped (`Picture.spots`) as the spot left it. Where
+  March stops on a question inside a spot, the question and its ping
+  stay on the attack's message, and the boards follow it unpinging. A row a seat, a box a
   spot: a pile face down in its seat's colour, with nothing of what is
   in it or where its card sends it; a pile March has shown, with its
   territory and what was revealed; an empty spot dashed. An attack
@@ -1005,11 +1015,13 @@ taken the revealed piles off it.
 measured by `test_a_whole_turn_from_infrastructure_to_cleanup` over
 `tests/codex_cog_fakes.py`'s channel, from the first plan click to turn
 2, for a turn with two neutral conquests -- one asking which unit is
-revealed -- a harvest each and both seats trading: **ten**, five sends
-and five table edits. Blue's lock-in: one edit (the text). Green's: the
-reveal and attack A's opening, with its map, a send, and the table, an
-edit. Blue's conquest: attack A's rest and B's, each a send with its
-map, March's end and Production a send, and the table an edit. Blue's
+revealed -- a harvest each and both seats trading: **fourteen**, nine
+sends and five table edits. Blue's lock-in: one edit (the text). Green's:
+the reveal and area 14's attack, with its picture, a send, the
+deployment boards a send, and the table, an edit. Blue's conquest: area
+14's rest, area 15's and area 13's, each a send with its picture, the
+deployment boards after A and after B a send each, March's end and
+Production a send, and the table an edit. Blue's
 trade: one edit. Green's: the trades, Cleanup and turn 2 a send, and
 the table an edit. Every plan click, every panel and every **My board**
 is an interaction's own route and spends none of it. With the gate's
