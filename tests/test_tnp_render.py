@@ -29,7 +29,12 @@ class TnpMapPictureTests(unittest.TestCase):
     def test_the_opening_map(self) -> None:
         image = picture(render_map(catalog(), opening_map(catalog())))
         self.assertEqual(image.format, "PNG")
-        self.assertEqual(image.size, (1627, 1282))
+        # The map, its legend, and each seat's open information.
+        self.assertEqual(image.size, (1627, 1282 + 240))
+
+    def test_the_map_alone_has_no_band_for_the_seats(self) -> None:
+        brief = MapBrief(resources=opening_map(catalog()).resources)
+        self.assertEqual(picture(render_map(catalog(), brief)).size, (1627, 1282))
 
     def test_revealed_piles_add_a_row_of_cards_a_three(self) -> None:
         piles = tuple(Pile("blue", "8", "A", {"mercenary": 2}) for _ in range(4))

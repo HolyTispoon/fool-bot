@@ -403,6 +403,42 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game.table_message_id, TABLE_MESSAGE + 1)
         self.assertIn("back up", call.followup.send.await_args.args[0])
 
+    async def test_show_game_shows_the_table_to_whoever_asks(self) -> None:
+        """`/tnp show_game`: the map, the table's lines, **My board** and
+        **Units seen** -- a watcher's to ask too, since all of it is
+        public -- through the interaction's own response, the channel
+        untouched."""
+        table = self.table
+        await self.start()
+        sent_before = table.channel.send.await_count
+        call = interaction(table.watcher, guild=table.guild)
+        await table.cog.show_game.callback(table.cog, call)
+        (shown,) = call.followup.send.await_args_list
+        self.assertTrue(shown.kwargs["ephemeral"])
+        self.assertEqual(shown.kwargs["file"].filename, "tnp-map.png")
+        self.assertIsInstance(shown.kwargs["view"], TableView)
+        self.assertIn("**Turn 1**: Infrastructure and Deployment", shown.args[0])
+        self.assertEqual(table.channel.send.await_count, sent_before)
+        # Posted for everybody when asked.
+        call = interaction(table.blue, guild=table.guild)
+        await table.cog.show_game.callback(table.cog, call, public=True)
+        self.assertFalse(call.followup.send.await_args.kwargs["ephemeral"])
+
+    async def test_units_seen_answers_anyone_privately(self) -> None:
+        table = self.table
+        await self.start()
+        game = table.game
+        match = table.cog.service.load(game)
+        match.turn = 2
+        match.revealed = [{"seat": "green", "area": "8", "spot": "A", "units": {"mercenary": 3}}]
+        match.seen = {"green": {"mercenary": {"most": 1, "turn": 1, "lost": 2}}}
+        table.cog.service.persist(game, match)
+        call = await table.click(TableView(table.cog, game.game_id), "seen", table.watcher)
+        said = call.response.send_message.await_args
+        self.assertTrue(said.kwargs["ephemeral"])
+        self.assertIn("- Mercenary: 3 shown in turn 2; 2 killed in battle", said.args[0])
+        self.assertIn("**Blue** (Alice):\n- Nothing shown yet.", said.args[0])
+
 
 class TnpRestartTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_restart_re_arms_the_lobby_and_the_table(self) -> None:

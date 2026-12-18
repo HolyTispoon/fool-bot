@@ -1,9 +1,12 @@
 """
-`TableView`: the button under the table, the game's one public message
+`TableView`: the buttons under the table, the game's one public message
 -- **My board**, which answers the clicker alone, ephemerally, with
 each seat they hold: its player board, its pool and what it may do now
-(docs/design/tnp.md, "Hidden information on Discord"). A watcher is
-told the table is not theirs.
+(docs/design/tnp.md, "Hidden information on Discord"), a watcher told
+the table is not theirs; and **Units seen**, anyone's, the units the
+game has shown of each seat (`tnp.turn.units_seen`), public by
+construction and sent to the clicker alone, so a look spends nothing
+from the channel's bucket.
 
 Persistent, its custom id fixed and carrying the game id, re-armed at
 startup. It saves nothing and changes nothing: what the panel shows is
@@ -29,6 +32,19 @@ class TableView(SafeView):
         )
         board.callback = self.my_board
         self.add_item(board)
+        seen = discord.ui.Button(
+            label="Units seen", style=discord.ButtonStyle.secondary,
+            custom_id=f"tnp:table:seen:{game_id}",
+        )
+        seen.callback = self.units_seen
+        self.add_item(seen)
+
+    async def units_seen(self, interaction: discord.Interaction) -> None:
+        game = self.game()
+        if game is None or game.status is GameStatus.LOBBY:
+            await send_ephemeral(interaction, "This game has not started.")
+            return
+        await self.cog.send_units_seen(interaction, game)
 
     async def my_board(self, interaction: discord.Interaction) -> None:
         game = self.game()

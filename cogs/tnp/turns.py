@@ -60,6 +60,8 @@ BOARD_FILENAME = "tnp-board-{seat}.png"
 DEPLOYMENT_FILENAME = "tnp-deployment-{seat}.png"
 #: Both seats' deployment boards, under a March message.
 SPOTS_FILENAME = "tnp-spots.png"
+#: The map a new turn opens on, under the message that opens it.
+TURN_MAP_FILENAME = "tnp-map-turn-{turn}.png"
 
 #: Discord's limits on a message: its text, and the files it carries.
 MESSAGE_LENGTH = 2000
@@ -360,8 +362,8 @@ class TurnMixin:
           left it -- the battle's outcome on the map (`SETTLE_BATTLE`'s
           own group) joined to its last round;
         - everything else -- March's end, Production, the trades, Cleanup
-          -- one message after them with no picture, the table carrying
-          the map;
+          -- one message after them, which where it opens the next turn
+          carries the map that turn opens on (`present`);
         - and **while a battle is on at the end**, the lines of its round
           so far, for the battle message, rather than a post.
         """
@@ -530,6 +532,14 @@ class TurnMixin:
             if closing:
                 posts[-1].lines += closing
                 pinged = self.asked_players(game, result)
+        # A new turn opened -- Production and Trade and Cleanup done, the
+        # next Infrastructure asked: the map goes under the message that
+        # says so (the author, 2026-12-18), on a send the lines cost
+        # anyway.
+        opening = None
+        if (match is not None and match.winner is None and match.phase == PLAN
+                and posts and posts[-1].kind == "rest"):
+            opening = len(posts) - 1
         for index, post in enumerate(posts):
             text = "\n".join(self.render_text(line, game) for line in post.lines)
             last = index == len(posts) - 1
@@ -539,6 +549,10 @@ class TurnMixin:
             room, after = MESSAGE_FILES, []
             if post.spots is not None:
                 after = [await self.spots_file(post.spots)]
+                room -= 1
+            if index == opening:
+                png = await self.draw_map(self.map_picture(match))
+                after.append(discord.File(io.BytesIO(png), filename=TURN_MAP_FILENAME.format(turn=match.turn)))
                 room -= 1
             await self.post(channel, game, text, list(post.pictures.values())[:room],
                             pinged if last else (), files=files, after=after)
@@ -618,4 +632,4 @@ def split_text(text: str) -> list[str]:
     return chunks or [""]
 
 
-__all__ = ["BATTLE_ELSEWHERE", "BOARD_FILENAME", "MAP_FILENAME", "Post", "PostPlan", "TurnMixin", "split_text"]
+__all__ = ["BATTLE_ELSEWHERE", "BOARD_FILENAME", "MAP_FILENAME", "TURN_MAP_FILENAME", "Post", "PostPlan", "TurnMixin", "split_text"]

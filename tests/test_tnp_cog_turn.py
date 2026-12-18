@@ -401,6 +401,10 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         traded = len(turn.channel.requests)
         _, call = await turn.click(green_trade, ("lock",))
         (last,) = [one[2]["content"] for one in turn.channel.since(traded) if one[0] == "send"]
+        # The message that opens turn 2 carries the map it opens on.
+        (opened,) = [[one.filename for one in kwargs.get("files", [])]
+                     for kind, _, kwargs in turn.channel.since(traded) if kind == "send"]
+        self.assertEqual(opened, ["tnp-map-turn-2.png"])
         self.assertIn("**Blue** (Alice) trades 3 blue minerals for 6 materials.", last)
         self.assertIn("**Green** (Bob) trades 3 blue minerals for 3 gold.", last)
         self.assertIn("Turn 2: Infrastructure and Deployment.", last)
