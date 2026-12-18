@@ -52,7 +52,7 @@ from tnp.briefs import (
 from tnp import formatting
 from tnp.tokens import plain
 from tnp.components import Pile
-from tnp.turn import has_path, joined, stranded_areas
+from tnp.turn import has_path, joined, pool_after_plan, stranded_areas
 
 from tnp_battles import first
 from tnp_games import Strategy, opening, reload
@@ -181,6 +181,9 @@ class DeploymentBriefTests(unittest.TestCase):
         self.assertEqual(brief.queued, {"worker": 2})
         # The pool on the player board goes down as the plan is changed.
         self.assertEqual(board_brief(self.engine, self.match, "blue").pool["materials"], 5 - 2)
+        # The panel's pool line reads the same, and nothing is paid yet.
+        self.assertEqual(pool_after_plan(self.engine, self.match, "blue")["materials"], 5 - 2)
+        self.assertEqual(self.match.seat("blue").pool["materials"], 5)
 
     def test_the_public_boards_show_a_face_down_pile_and_nothing_of_it(self) -> None:
         lock(self.engine, self.game, self.match, "blue", {

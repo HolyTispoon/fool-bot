@@ -211,10 +211,13 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
     async def test_infrastructure_says_the_heading_and_pool_alone(self) -> None:
         view, _ = await self.turn.my_board("blue")
         view, call = await self.turn.build(view, "worker", 2)
+        # The pool less what the plan costs, as the board shows it;
+        # nothing is paid until both seats lock in.
         self.assertEqual(call.text(), (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Pool after your plan: 3 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
         ))
+        self.assertEqual(self.turn.match().seat("blue").pool["materials"], 5)
 
     async def test_a_plan_is_saved_click_by_click_on_the_seat_s_own_panel(self) -> None:
         turn = self.turn
@@ -228,7 +231,7 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         # board shows the plan, and how deployment works under it.
         self.assertEqual(call.text(), (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Pool after your plan: 3 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
         ))
         # Every change was answered by the panel redrawn in place, its
         # picture with it -- in Deployment, the seat's attack board: the

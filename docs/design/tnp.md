@@ -889,8 +889,12 @@ row a kind and **Take**.
   the pile being changed (`panel_picture_key`, kept as
   `PanelState.drawn`); a click that changes none of these, a unit picked,
   edits the words alone. The player board's pool is the pool less what
-  the plan's Infrastructure costs (`board_brief`), so it goes down as the
-  plan grows. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
+  the plan's Infrastructure costs, so it goes down as the plan grows,
+  and the panel's words say the same -- "Pool after your plan" -- both
+  read off `tnp.turn.pool_after_plan`, the one reading, at the seat's
+  discounted unit costs as `reveal` pays them. Nothing is paid before
+  both seats lock in (TNP 5.2); a panel with no plan, or after March
+  begins, says the pool as it stands. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
   Codex's), and is not persistent: after that, or a restart, **My
   board** opens a fresh one over what is saved. Nothing is lost by it.
 - **Only the seat's player may click it** -- both seats', in a test game.
