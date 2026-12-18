@@ -23,7 +23,7 @@ and locked in by **Lock in** (`lock`), so a restart keeps it and the
 model refuses what the rules do not allow -- the panel shows the
 refusal and keeps what was saved. What a panel holds itself is only
 which step and pile are being changed and a choice not yet an answer
-(the unit a count is for, a spot's territory before any unit is in it,
+(the unit a deployment count is for, a spot's territory before any unit is in it,
 a harvest's tokens before **Take**).
 
 Not persistent: a panel answers clicks for `PANEL_TIMEOUT`, and after
@@ -69,7 +69,7 @@ class PanelState:
 
     #: The plan's step being changed: `INFRASTRUCTURE` or `DEPLOYMENT`.
     step: str = INFRASTRUCTURE
-    #: The unit a count is for: one to build, or one to deploy.
+    #: The unit a deployment count is for.
     unit: Optional[str] = None
     #: The pile being changed in Deployment: an attack spot's letter,
     #: "base", "d:<area>" for a defended territory, or `NEW_DEFENSE`.
@@ -244,7 +244,7 @@ class PanelView(SafeView):
 class PlanPanelView(PanelView):
     """
     The plan (TNP 5.2, 5.3), in two steps. **① Infrastructure**: a button
-    a unit to build and a row for its count, a button a facility or
+    a unit to build, each press one more, a button a facility or
     upgrade to place or take back. **② Deployment**: a button a pile --
     each attack spot, the base's, the three defense spots -- its
     territory from a menu, a button a unit at the base and a row for its
@@ -326,24 +326,25 @@ class PlanPanelView(PanelView):
     # -- ① Infrastructure ------------------------------------------------
 
     def infrastructure(self) -> None:
+        """A button a unit the board builds now, **each press one more**
+        (the author, 2026-12-18: "the 'worker' button should just add
+        workers"), greyed at the most its supply and facility allow, and
+        a button a facility or upgrade to place or take back. **Clear
+        Infrastructure** is how a count goes back down: it empties the
+        step."""
         build = list(self.options.build)
         if build:
-            chosen = self.state.unit if self.state.unit in {one.unit for one in build} else build[0].unit
             self.buttons([
                 Choice(
                     self.name(one.unit) + (f" · {self.plan['build'][one.unit]}"
                                            if self.plan["build"].get(one.unit) else ""),
-                    self.build_picker(one.unit),
-                    discord.ButtonStyle.primary if one.unit == chosen else discord.ButtonStyle.secondary,
+                    self.build_one(one.unit),
+                    discord.ButtonStyle.primary if self.plan["build"].get(one.unit) else discord.ButtonStyle.secondary,
                     ("build", one.unit),
+                    disabled=int(self.plan["build"].get(one.unit, 0)) >= one.most,
                 )
                 for one in build
-            ], rows=(1,), key="build")
-            offer = next(one for one in build if one.unit == chosen)
-            current = int(self.plan["build"].get(chosen, 0))
-            self.counter_row(f"{self.name(chosen)}: {current} of {offer.most}", current, offer.most,
-                             self.build_count(chosen), row=2, all_label=f"Max ({offer.most})",
-                             choice=("count",))
+            ], rows=(1, 2), key="build")
         placed = set(self.plan["structures"])
         structures = [
             Choice(
@@ -358,17 +359,14 @@ class PlanPanelView(PanelView):
         if structures:
             self.buttons(structures, rows=(3, 4), key="structures")
 
-    def build_picker(self, unit: str):
+    def build_one(self, unit: str):
+        """One more of `unit` in the plan, saved; the model refuses what
+        the pool or the facility's cap cannot take."""
         async def pressed(interaction) -> None:
-            await self.answer(interaction, None, replace(self.state, unit=unit))
-        return pressed
-
-    def build_count(self, unit: str):
-        async def apply(interaction, value: int) -> None:
             plan = copy.deepcopy(self.plan)
-            plan["build"][unit] = value
-            await self.answer(interaction, self.save(plan), replace(self.state, unit=unit))
-        return apply
+            plan["build"][unit] = int(plan["build"].get(unit, 0)) + 1
+            await self.answer(interaction, self.save(plan))
+        return pressed
 
     def structure_toggle(self, structure: str):
         async def pressed(interaction) -> None:
