@@ -11,9 +11,10 @@ seat's panel, the answers it sends, and what a turn puts in the channel.
 - **The table** is edited through the write gate (`BoardRefresher`,
   docs/design/rate-limits.md) as a seat locks in and as the map moves:
   who has locked in, and nothing of either plan.
-- **What a turn posts** is the model's lines, one message an attack
-  spot in March -- A, then B -- each with the map as that spot left it,
-  and one for what follows; a lone lock-in posts nothing, the table
+- **What a turn posts** is the model's lines, one message an attack in
+  March -- A's, then B's -- each with its one picture, both deployment
+  boards on a message after each spot's attacks, and one for what
+  follows; a lone lock-in posts nothing, the table
   saying it. A battle met in March is fought on its own message
   (`cogs/tnp/battles.py`), and a round's record is posted as it ends.
 
@@ -63,9 +64,8 @@ SPOTS_FILENAME = "tnp-spots.png"
 #: The map a new turn opens on, under the message that opens it.
 TURN_MAP_FILENAME = "tnp-map-turn-{turn}.png"
 
-#: Discord's limits on a message: its text, and the files it carries.
+#: Discord's limit on a message's text.
 MESSAGE_LENGTH = 2000
-MESSAGE_FILES = 10
 #: An attack's picture's name (`render_attack`).
 ATTACK_FILENAME = "tnp-attack-{spot}-{area}.png"
 
@@ -84,9 +84,14 @@ class Post:
     part: Optional[str] = None
     battle: Any = None
     key: Optional[str] = None
-    #: The attacks pictured on it, by area: `(spot, area, map brief)`.
+    #: The territory or base the attack it says resolved at.
+    area: Optional[str] = None
+    #: The attack pictured on it, by area: `(spot, area, map brief)` --
+    #: one at most, since Discord shows several pictures on a message as
+    #: a cramped grid (the author, 2026-12-18).
     pictures: dict = field(default_factory=dict)
-    #: Both deployment boards as a March spot left them, or `None`.
+    #: Both deployment boards as a March spot left them, on a "spots"
+    #: post of their own, or `None`.
     spots: Any = None
 
 
@@ -352,10 +357,13 @@ class TurnMixin:
         A result's lines as the messages they are posted in, and where a
         battle's round stands:
 
-        - the groups a March attack spot closed (`Narration.part`, "A"
-          then "B") one message a spot, with a picture for each attack in
-          it -- the map around the area it resolved at (`Narration.area`),
-          as the spot left it, with the piles revealed there;
+        - the groups a March attack closed (`Narration.part`, "A" then
+          "B", and `Narration.area`) one message an attack, with its one
+          picture -- the map around the area it resolved at, with the
+          piles revealed there -- and after a spot's attacks both
+          deployment boards as it left them, a message of their own:
+          Discord shows several pictures on one message as a cramped
+          grid (the author, 2026-12-18);
         - **a battle round's record** where a round ended (a group closed
           at `END_ROUND`): what the round said before this click, kept on
           the record, and what it said in it, with the battle as the round
@@ -370,6 +378,7 @@ class TurnMixin:
         prior = game.battle_post or {}
         log_key, log = prior.get("key"), list(prior.get("lines") or [])
         posts: list[Post] = []
+        spots: dict = {}
         settled = False
         for group in result.groups:
             lines = [line for line in group.lines if line]
@@ -391,17 +400,24 @@ class TurnMixin:
                     posts.append(Post("rest", lines))
                 continue
             last = posts[-1] if posts else None
-            if last is None or last.kind == "round" or last.part != group.part:
-                last = Post("part" if group.part is not None else "rest", [], part=group.part)
+            if last is not None and last.kind == "part" and last.part == group.part and last.area is None:
+                # The reveal's lines, or a spot's with no territory yet,
+                # lead into the spot's first attack.
+                last.area = group.area
+            if last is None or last.kind == "round" or last.part != group.part or (
+                    group.area is not None and last.area != group.area):
+                last = Post("part" if group.part is not None else "rest", [], part=group.part,
+                            area=group.area)
                 posts.append(last)
             last.lines += lines
             if group.part is not None and picture is not None and picture.spots is not None:
-                # Both deployment boards as the spot left them.
-                last.spots = picture.spots
+                # Both deployment boards as the spot left them, on a
+                # message of their own after the spot's attacks.
+                spots[group.part] = picture.spots
             if group.part is not None and group.area is not None and picture is not None:
-                # The latest picture of each area the spot resolved at,
-                # in the order the spot first reached it.
-                last.pictures[group.area] = (group.part, group.area, picture.map)
+                # The latest picture of the territory the attack resolved
+                # at: one picture a message.
+                last.pictures = {group.area: (group.part, group.area, picture.map)}
         tail = [line for line in result.narration if line]
         match = result.match
         battle = None
@@ -413,8 +429,9 @@ class TurnMixin:
                 posts[-1].lines += tail
             else:
                 posts.append(Post("rest", tail))
+        posts = with_spots([post for post in posts if post.lines], spots)
         ended = prior.get("key") if prior.get("key") and (battle is None or battle[0] != prior.get("key")) else None
-        return PostPlan([post for post in posts if post.lines], battle, ended, settled)
+        return PostPlan(posts, battle, ended, settled)
 
     def lone_lock(self, result, action: Optional[Action]) -> bool:
         """A seat locking in while the other is still asked the same: the
@@ -527,10 +544,14 @@ class TurnMixin:
             else:
                 await self.edit_battle_message(channel, game, match, plan.battle[1])
         pinged: list[int] = []
-        if posts and not new_battle:
+        # The ping goes on the last post with words of the turn's: a
+        # spot's deployment boards may follow it.
+        asking = next((index for index in range(len(posts) - 1, -1, -1)
+                       if posts[index].kind != "spots"), None)
+        if asking is not None and not new_battle:
             closing = self.closing_lines(game, result)
             if closing:
-                posts[-1].lines += closing
+                posts[asking].lines += closing
                 pinged = self.asked_players(game, result)
         # A new turn opened -- Production and Trade and Cleanup done, the
         # next Infrastructure asked: the map goes under the message that
@@ -542,20 +563,17 @@ class TurnMixin:
             opening = len(posts) - 1
         for index, post in enumerate(posts):
             text = "\n".join(self.render_text(line, game) for line in post.lines)
-            last = index == len(posts) - 1
             files = []
             if post.kind == "round":
                 files = [self.battle_file(pngs[index], ROUND_FILENAME.format(round=post.battle.round))]
-            room, after = MESSAGE_FILES, []
+            after = []
             if post.spots is not None:
                 after = [await self.spots_file(post.spots)]
-                room -= 1
             if index == opening:
                 png = await self.draw_map(self.map_picture(match))
                 after.append(discord.File(io.BytesIO(png), filename=TURN_MAP_FILENAME.format(turn=match.turn)))
-                room -= 1
-            await self.post(channel, game, text, list(post.pictures.values())[:room],
-                            pinged if last else (), files=files, after=after)
+            await self.post(channel, game, text, list(post.pictures.values()),
+                            pinged if index == asking else (), files=files, after=after)
         if new_battle:
             await self.post_battle_message(channel, game, match, plan.battle[1],
                                            self.asked_players(game, result))
@@ -604,6 +622,24 @@ class TurnMixin:
             except discord.HTTPException as error:
                 LOGGER.error("Could not post a turn's lines in TNP game %s: %s", game.game_id, error)
                 return
+
+
+#: The words over both deployment boards, posted after a spot's attacks.
+SPOTS_CAPTION = "Both deployment boards in attack {part}."
+
+
+def with_spots(posts: list, spots: dict) -> list:
+    """`posts` with both deployment boards, as each spot left them, on a
+    message of their own after that spot's last attack."""
+    out: list = []
+    for index, post in enumerate(posts):
+        out.append(post)
+        following = posts[index + 1] if index + 1 < len(posts) else None
+        if post.kind == "part" and post.part in spots and (
+                following is None or following.kind != "part" or following.part != post.part):
+            out.append(Post("spots", [SPOTS_CAPTION.format(part=post.part)], part=post.part,
+                            spots=spots.pop(post.part)))
+    return out
 
 
 def fit(text: str) -> str:
