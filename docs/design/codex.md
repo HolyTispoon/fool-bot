@@ -2508,13 +2508,22 @@ kept as a list, since nothing in the save records the deck as a whole:
 the hand, the draw pile, the discard pile, the owner's cards in play on
 either side (a stolen unit is still its owner's; a token is nobody's,
 being trashed when it leaves), and a spell of theirs being cast -- an
-effect frame's `spell`, or Appel Stomp waiting on its place. A tech
+effect frame's `spell`, or Appel Stomp waiting on its place -- **and
+out of play on any side** (the author, 2026-12-18: "it should also show
+cards that are in other places - like in jail, or taken hostage by
+prynn"): a Jail's unit (`CardInstance.jailed`), a Graveyard's buried
+units (`buried`), what Prynn Pasternaak's max level has trashed and
+returns when she leaves (`HeroState.trashed`), and a forecast card in
+the future (`PlayerState.future`), each by its recorded owner and never
+a token. Those four were missing until then, so a jailed unit, say, was
+in no part and out of the total. A tech
 choice joins it at the ready phase, when the picks reach the discard
 pile, and not before; a hired card is trashed and so gone. It is
 pictured by `render_deck` as one picture of four parts, **each in a
 frame headed with its name** -- "Hand", "In play" (the owner's cards on
 either side and a spell of theirs being cast), "Discard pile" and
-"Deck" (the draw pile) -- in that order (the author, 2026-10-10: "one
+"Deck" (the draw pile), then, each only where it holds a card, "Jail",
+"Graveyard", "Held by Prynn" and "Future" -- in that order (the author, 2026-10-10: "one
 image but with the frames around separating the different parts";
 2026-10-15: "Should show what's in play as a zone. Then 'rest of deck'
 can be 'deck'", where in play had been folded into a "Rest of deck"
@@ -2523,9 +2532,12 @@ with the draw pile). **The frames are packed to fill the rows**
 first reading put each frame on a row of its own wherever two would
 pass eight cards (`DECK_COLUMNS`), so a hand of two sat alone beside an
 empty width. Now every way of cutting the frames, in order, into rows
-is tried -- four frames are eight ways -- each row as few lines of
+is tried -- four frames are eight ways, eight frames 128 -- each row as few lines of
 cards tall as lets its frames, each in as few columns as fit its cards,
-total eight columns or fewer; the shortest picture is taken, then the
+total eight columns or fewer, a cut whose row cannot fit eight however
+tall it grows (five frames of two, which never wrap) passed over
+rather than grown forever -- the hang the four places out of play
+first met; the shortest picture is taken, then the
 one with the fewest empty card places, then the one whose frames wrap
 least, which is what lays a hand of five in a row of its own rather
 than two columns tall beside the discard pile. A frame of two cards
@@ -2551,12 +2563,12 @@ the cards they draw, not the distinct cards. In play is drawn the same
 way, each copy there being a unit or a spell of its own. Stacking with
 the badge is the codex's alone (`render_codex`, `codex_tile`).
 The hand's frame is drawn in the neutral white the words are and the
-other three in the quiet grey, not gold: the author asked for no gold
+others in the quiet grey, not gold: the author asked for no gold
 there, gold being the tech picker's mark (its first day, the deck was
 the codex grid with the hand's copies framed in gold on each card,
 which left a hand's cards scattered through the deck). The split is
-the engine's, `OwnDeck.held`, `played`, `discarded` and `pile` beside the
-whole `cards`, so the view computes nothing. Its caption is the total alone, "Total cards in
+the engine's, `OwnDeck.held`, `played`, `discarded`, `pile`, `jailed`,
+`buried`, `trashed` and `future` beside the whole `cards`, so the view computes nothing. Its caption is the total alone, "Total cards in
 deck: 13." (the author, 2026-10-09: "cut down on text"), where it
 first counted every place in words; the picture says where the cards
 are, and the draw pile's order is never shown, its cards being in the

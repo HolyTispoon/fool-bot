@@ -425,12 +425,15 @@ def deck_caption(deck, side: str = "") -> str:
 
 
 async def deck_file(engine, deck) -> discord.File:
-    """A deck pictured in four framed parts (`render_deck`): the cards
-    in the hand, those in play, those in the discard pile and those in
-    the draw pile, every copy a card of its own -- the engine's split (`OwnDeck.held`, `played`, `discarded`,
-    `pile`)."""
+    """A deck pictured in framed parts (`render_deck`): the cards in
+    the hand, those in play, those in the discard pile and those in the
+    draw pile, and any out of play in a Jail, a Graveyard, Prynn's hold
+    or the future, every copy a card of its own -- the engine's split
+    (`OwnDeck.held`, `played`, `discarded`, `pile`, `jailed`, `buried`,
+    `trashed`, `future`)."""
     webp = await asyncio.to_thread(
         render_deck, deck.held, deck.played, deck.discarded, deck.pile, engine.catalog,
+        jailed=deck.jailed, buried=deck.buried, trashed=deck.trashed, future=deck.future,
     )
     return picture_file(webp, "codex-deck")
 

@@ -2913,12 +2913,18 @@ def _render_codex(cards_in_codex: tuple[str, ...], counts: tuple[int, ...],
 
 def render_deck(held: Sequence[tuple[str, int]], played: Sequence[tuple[str, int]],
                 discarded: Sequence[tuple[str, int]], pile: Sequence[tuple[str, int]],
-                cards: Optional[CardCatalog] = None) -> bytes:
+                cards: Optional[CardCatalog] = None, *,
+                jailed: Sequence[tuple[str, int]] = (), buried: Sequence[tuple[str, int]] = (),
+                trashed: Sequence[tuple[str, int]] = (),
+                future: Sequence[tuple[str, int]] = ()) -> bytes:
     """
-    A player's whole deck as WebP bytes -- **My deck**'s picture: four
+    A player's whole deck as WebP bytes -- **My deck**'s picture: its
     parts, each in a frame headed with its name -- the cards in the
     hand, those in play, those in the discard pile and those in the
-    draw pile ("Deck") -- in one picture (the author, 2026-10-10: "one
+    draw pile ("Deck"), then those out of play elsewhere: in a Jail,
+    buried in a Graveyard, trashed by Prynn Pasternaak until she leaves
+    ("Held by Prynn") and forecast into the future (the author,
+    2026-12-18) -- in one picture (the author, 2026-10-10: "one
     image but with the frames around separating the different parts";
     2026-10-15: "show what's in play as a zone"). The frames are packed
     by `deck_layout` so the rows are filled rather than a frame left
@@ -2933,7 +2939,8 @@ def render_deck(held: Sequence[tuple[str, int]], played: Sequence[tuple[str, int
     (`RENDERED_KEPT`).
     """
     return _render_deck(tuple(held), tuple(played), tuple(discarded), tuple(pile),
-                        cards or load_catalog())
+                        cards or load_catalog(), tuple(jailed), tuple(buried), tuple(trashed),
+                        tuple(future))
 
 
 #: The deck picture's height above a frame's cards, for its name.
@@ -2963,6 +2970,13 @@ def deck_layout(sizes: Sequence[int], columns: int = DECK_COLUMNS,
     def across(size: int, lines: int) -> int:
         return size if size <= 2 else -(-size // lines)
 
+    def narrowest(members) -> int:
+        # The fewest columns a row's frames take however tall it grows: a
+        # frame of one or two cards never wraps. A cut whose row is wider
+        # than `columns` even so is never taken -- each frame alone on a
+        # row always fits, so one cut always does.
+        return sum(sizes[i] if sizes[i] <= 2 else 1 for i in members)
+
     count = len(sizes)
     best, chosen = None, []
     for cuts in range(1 << max(count - 1, 0)):
@@ -2974,6 +2988,8 @@ def deck_layout(sizes: Sequence[int], columns: int = DECK_COLUMNS,
             row.append(index)
         if row:
             rows.append(row)
+        if any(narrowest(members) > columns for members in rows):
+            continue
         laid = []
         for members in rows:
             lines = 1
@@ -2993,7 +3009,10 @@ def deck_layout(sizes: Sequence[int], columns: int = DECK_COLUMNS,
 @lru_cache(maxsize=RENDERED_KEPT)
 def _render_deck(held: tuple[tuple[str, int], ...], played: tuple[tuple[str, int], ...],
                  discarded: tuple[tuple[str, int], ...], pile: tuple[tuple[str, int], ...],
-                 cards: CardCatalog) -> bytes:
+                 cards: CardCatalog, jailed: tuple[tuple[str, int], ...] = (),
+                 buried: tuple[tuple[str, int], ...] = (),
+                 trashed: tuple[tuple[str, int], ...] = (),
+                 future: tuple[tuple[str, int], ...] = ()) -> bytes:
     gap, pad = 14, DECK_BOX_PAD
     card_w, card_h = CODEX_CARD
     face = font(26)
@@ -3005,6 +3024,8 @@ def _render_deck(held: tuple[tuple[str, int], ...], played: tuple[tuple[str, int
         for title, rows, edge in (
             ("Hand", held, WORD), ("In play", played, QUIET),
             ("Discard pile", discarded, QUIET), ("Deck", pile, QUIET),
+            ("Jail", jailed, QUIET), ("Graveyard", buried, QUIET),
+            ("Held by Prynn", trashed, QUIET), ("Future", future, QUIET),
         ) if any(count > 0 for _, count in rows)
     ]
     layout = deck_layout([len(rows) for _, rows, _ in parts])

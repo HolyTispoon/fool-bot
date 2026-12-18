@@ -210,6 +210,37 @@ class OwnDeckTests(unittest.TestCase):
         # Seat 2's own Older Brother, and not the one it controls.
         self.assertEqual(dict(engine.own_deck(match, 2).cards)["older_brother"], 1)
 
+    def test_a_card_out_of_play_elsewhere_is_still_its_owners(self) -> None:
+        """A unit in a Jail, one buried in a Graveyard, one Prynn has
+        trashed and a forecast card in the future are each their owner's,
+        on whichever side they wait (the author, 2026-12-18)."""
+        engine, game, match = main_phase()
+        for seat in (1, 2):
+            match.player(seat).hand = []
+            match.player(seat).deck = []
+        jail = put(match, 2, "jail")
+        jail.jailed = {"slug": "older_brother", "owner": 1, "controller": 1, "boosted": False}
+        yard = put(match, 2, "graveyard")
+        yard.buried = [{"slug": "tenderfoot", "owner": 1}, {"slug": "tiger_cub", "owner": 2}]
+        match.player(2).heroes[0].trashed = [
+            {"slug": "brick_thief", "owner": 1, "controller": 1, "id": 99},
+        ]
+        board.to_future(engine, match, "omegacron", 1)
+        deck = engine.own_deck(match, 1)
+        self.assertEqual(dict(deck.jailed), {"older_brother": 1})
+        self.assertEqual(dict(deck.buried), {"tenderfoot": 1})
+        self.assertEqual(dict(deck.trashed), {"brick_thief": 1})
+        self.assertEqual(dict(deck.future), {"omegacron": 1})
+        self.assertEqual(dict(deck.cards), {"older_brother": 1, "tenderfoot": 1,
+                                            "brick_thief": 1, "omegacron": 1})
+        self.assertEqual((deck.elsewhere, deck.in_play, deck.size), (4, 0, 4))
+        # The Jail and the Graveyard are seat 2's in play; the buried Tiger
+        # Cub is theirs, the jailed and trashed units are not.
+        theirs = engine.own_deck(match, 2)
+        self.assertEqual(dict(theirs.played), {"jail": 1, "graveyard": 1})
+        self.assertEqual(dict(theirs.buried), {"tiger_cub": 1})
+        self.assertEqual((theirs.jailed, theirs.trashed), ((), ()))
+
 
 class HeroTests(unittest.TestCase):
     def test_bands_give_the_stats_and_a_new_band_heals(self) -> None:

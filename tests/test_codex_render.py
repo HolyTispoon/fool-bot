@@ -481,6 +481,14 @@ class DeckLayoutTests(unittest.TestCase):
                 for index, columns in frames:
                     self.assertGreaterEqual(lines * columns, sizes[index])
 
+    def test_eight_frames_of_two_are_laid_in_two_rows(self) -> None:
+        # Frames of two never wrap, so a row of five of them could never
+        # fit eight columns; such a cut is passed over, not grown forever.
+        layout = render.deck_layout([2] * 8)
+        self.assertEqual([lines for lines, _ in layout], [1, 1])
+        for _, frames in layout:
+            self.assertEqual(sum(columns for _, columns in frames), render.DECK_COLUMNS)
+
     def test_a_hand_of_five_lies_in_a_row_where_it_can(self) -> None:
         layout = render.deck_layout([5, 4, 3, 8])
         self.assertIn((1, [(0, 5)]), layout)
@@ -509,6 +517,15 @@ class DeckLayoutTests(unittest.TestCase):
             (("older_brother", 1),), (), (), (), cards)))
         self.assertEqual(twice.size, two.size)
         self.assertGreater(twice.width, once.width)
+
+    def test_a_card_out_of_play_has_a_frame_of_its_own(self) -> None:
+        # A jailed unit is a frame beside the hand, as wide as a second one.
+        cards = RulesEngine().catalog
+        alone = Image.open(io.BytesIO(render.render_deck(
+            (("older_brother", 1),), (), (), (), cards)))
+        jailed = Image.open(io.BytesIO(render.render_deck(
+            (("older_brother", 1),), (), (), (), cards, jailed=(("tiger_cub", 1),))))
+        self.assertGreater(jailed.width, alone.width)
 
 
 class EffectTagTests(unittest.TestCase):
