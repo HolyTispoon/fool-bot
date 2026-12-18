@@ -733,7 +733,8 @@ far".
   defense's dead count too. The record starts with this change: a game
   already being played has seen nothing before it.
 - **`/tnp show_game`**, in the game's channel, anyone's: the map, the
-  table's lines and the table's two buttons, ephemeral unless `public`.
+  table's lines and the table's two buttons, posted for everybody by
+  default (the author, 2026-12-18) and ephemeral with `public` off.
   The interaction's own response, so it spends nothing from the
   channel's bucket, and never the table the gate edits: a public one is
   a picture of that moment.
