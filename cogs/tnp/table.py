@@ -10,7 +10,7 @@ Discord"):
   public by construction -- each seat's open information beside it), the
   turn and the phase, and who has locked in (`tnp.formatting.table_lines`),
   with **My board** and **Units seen** under it. `/tnp show_game` shows
-  the same to whoever asks, ephemeral unless `public`.
+  the same to whoever asks, public unless `public` is turned off.
 - **A panel** is one seat's, ephemeral, to its player alone, and its
   controls: `cogs/tnp/turns.py`.
 
@@ -237,13 +237,13 @@ class TableMixin:
         await send_ephemeral(interaction, text[:2000])
 
     @app_commands.command(name="show_game", description="Show this channel's TNP game: the map, the table and its buttons.")
-    @app_commands.describe(public="Post it in the channel for everybody (default: only you see it).")
-    async def show_game(self, interaction: discord.Interaction, public: bool = False) -> None:
+    @app_commands.describe(public="Post it in the channel for everybody (default: yes; turn off to see it alone).")
+    async def show_game(self, interaction: discord.Interaction, public: bool = True) -> None:
         """
         The table as it stands, to whoever asks -- the map with each
         seat's open information, the table's lines, **My board** and
-        **Units seen** -- anyone's, since all of it is public. Ephemeral
-        unless `public`; either way the interaction's own response, so it
+        **Units seen** -- anyone's, since all of it is public. Public by
+        default (the author, 2026-12-18), ephemeral with `public` off; either way the interaction's own response, so it
         spends nothing from the channel's bucket, and it is never the
         table the gate keeps.
         """

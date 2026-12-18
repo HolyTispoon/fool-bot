@@ -407,21 +407,21 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         """`/tnp show_game`: the map, the table's lines, **My board** and
         **Units seen** -- a watcher's to ask too, since all of it is
         public -- through the interaction's own response, the channel
-        untouched."""
+        untouched; posted for everybody unless `public` is off."""
         table = self.table
         await self.start()
         sent_before = table.channel.send.await_count
         call = interaction(table.watcher, guild=table.guild)
-        await table.cog.show_game.callback(table.cog, call)
+        await table.cog.show_game.callback(table.cog, call, public=False)
         (shown,) = call.followup.send.await_args_list
         self.assertTrue(shown.kwargs["ephemeral"])
         self.assertEqual(shown.kwargs["file"].filename, "tnp-map.png")
         self.assertIsInstance(shown.kwargs["view"], TableView)
         self.assertIn("**Turn 1**: Infrastructure and Deployment", shown.args[0])
         self.assertEqual(table.channel.send.await_count, sent_before)
-        # Posted for everybody when asked.
+        # Posted for everybody by default.
         call = interaction(table.blue, guild=table.guild)
-        await table.cog.show_game.callback(table.cog, call, public=True)
+        await table.cog.show_game.callback(table.cog, call)
         self.assertFalse(call.followup.send.await_args.kwargs["ephemeral"])
 
     async def test_units_seen_answers_anyone_privately(self) -> None:
