@@ -46,7 +46,7 @@ reach the printed map by rebuilding it.
 
 It does not call `render_map` or `render_board`. Those are laid out in
 Discord's pixels for a live position -- the pool in the board's header,
-supply left, a queue as a count -- and the table needs the empty
+the units it has, counted -- and the table needs the empty
 version of each, at 300 dpi, with places to put things: a queue box, a
 square for each Built marker, a slot for a territory card.
 

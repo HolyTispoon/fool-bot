@@ -114,8 +114,11 @@ class BoardBrief:
     queued: frozenset[str] = frozenset()
     #: The units placed this Infrastructure, by slug.
     queued_units: Mapping[str, int] = field(default_factory=dict)
-    #: How many more of each unit the seat may have (TNP 2.3).
-    supply_left: Mapping[str, int] = field(default_factory=dict)
+    #: The units the seat has, wherever they are, those placed this turn
+    #: apart (`tnp.turn.owned`, TNP 2.3).
+    have: Mapping[str, int] = field(default_factory=dict)
+    #: The units available: at its base, ready to deploy (TNP 2.3).
+    available: Mapping[str, int] = field(default_factory=dict)
     caption: str = ""
 
 
@@ -149,9 +152,8 @@ def opening_board(catalog: Catalog, seat: str) -> BoardBrief:
         seat=seat,
         pool=pool,
         built=frozenset(slug for slug, facility in catalog.facilities.items() if facility.built_at_start),
-        supply_left={
-            slug: unit.supply - int(units.get(slug, 0)) for slug, unit in catalog.units.items()
-        },
+        have={slug: int(count) for slug, count in units.items()},
+        available={slug: int(count) for slug, count in units.items()},
     )
 
 
@@ -206,12 +208,10 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
     A seat's own board -- **that seat's alone** (TNP 5.2): its pool, what
     is built, and its queue -- in Infrastructure and Deployment the queue
     its saved plan holds and the pool less what that costs, after it what
-    was paid for -- with the supply left.
+    was paid for -- with the units it has and those available to deploy.
     """
     from tnp.components import PLAN
-    from tnp.turn import supply_room
-
-    from tnp.turn import pool_after_plan
+    from tnp.turn import owned, pool_after_plan
 
     state = match.seat(seat)
     queued_units = dict(state.queued_units)
@@ -223,14 +223,17 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
     if match.phase == PLAN and state.plan:
         queued_units = dict(state.plan.get("build", {}))
         queued = set(state.plan.get("structures", []))
-    room = supply_room(engine, match, seat)
+    # What is placed is shown on its facility, never counted as had.
+    placed = state.queued_units
+    have = {slug: count - int(placed.get(slug, 0)) for slug, count in owned(match, seat).items()}
     return BoardBrief(
         seat=seat,
         pool=pool,
         built=frozenset(state.built),
         queued=frozenset(queued),
         queued_units=queued_units,
-        supply_left={slug: room[slug] - queued_units.get(slug, 0) for slug in room},
+        have={slug: count for slug, count in have.items() if count > 0},
+        available={slug: int(count) for slug, count in state.available.items() if count},
         caption=caption,
     )
 
