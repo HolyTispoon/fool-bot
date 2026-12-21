@@ -13,6 +13,8 @@ writes, into the folder named:
   player board at setup;
 - `board-green-midgame.png` -- a board with a Factory built, an Airport
   and units queued, and upgrades built and bought;
+- `board-blue-late.png`, `board-blue-bombed.png` -- everything built and
+  a full turn placed, and a base that has lost a facility and an upgrade;
 - `battle-territory-round3.png` and `battle-base-round3.png` -- a battle
   for a territory and an attack on a base, each fought through
   `tnp.flow.driver.apply` to round 3 with a seeded `engine.rng`.
@@ -69,7 +71,6 @@ def midgame_map(engine: RulesEngine) -> MapBrief:
 
 
 def midgame_board(engine: RulesEngine) -> BoardBrief:
-    catalog = engine.catalog
     have = {"worker": 5, "mercenary": 6, "stealth_sniper": 2, "jeep": 2, "tank": 1}
     queued = {"tank": 2, "stealth_sniper": 1}
     return BoardBrief(
@@ -78,11 +79,36 @@ def midgame_board(engine: RulesEngine) -> BoardBrief:
         built=frozenset({"barracks", "base_defenses", "factory", "barracks_upgrade", "stealth_upgrade"}),
         queued=frozenset({"airport", "cyborg_upgrade"}),
         queued_units=queued,
-        supply_left={
-            slug: unit.supply - have.get(slug, 0) - queued.get(slug, 0)
-            for slug, unit in catalog.units.items()
-        },
-        caption="Turn 5 · Infrastructure",
+        have=have,
+        # A stranded Jeep and two Workers in a defense spot are not.
+        available={**have, "worker": 3, "jeep": 1},
+        caption="Turn 5",
+    )
+
+
+def late_board(engine: RulesEngine) -> BoardBrief:
+    """Everything built, a unit of every kind, and a full turn placed:
+    the tallest a board gets."""
+    catalog = engine.catalog
+    have = {slug: 2 for slug in catalog.units}
+    return BoardBrief(
+        seat="blue", pool={"materials": 4, "gold": 2, "blue_minerals": 1, "orange_minerals": 2, "gems": 0},
+        built=frozenset(catalog.facilities) | frozenset(catalog.upgrades),
+        queued_units={"worker": 2, "mercenary": 2, "stealth_sniper": 2, "cyborg_soldier": 2, "jeep": 1, "tank": 2,
+                      "the_transformer": 3, "viper_spy_plane": 2, "fighter_bomber": 2, "smart_mines": 8},
+        have=have, available=have, caption="Turn 11",
+    )
+
+
+def bombed_board(engine: RulesEngine) -> BoardBrief:
+    """After an attack on the base destroyed the Factory and the Cyborg
+    Upgrade: units the seat has and cannot build now."""
+    have = {"worker": 2, "cyborg_soldier": 1, "tank": 2, "the_transformer": 1}
+    return BoardBrief(
+        seat="blue", pool={"materials": 1},
+        built=frozenset({"barracks", "base_defenses", "robotic_facility"}),
+        queued=frozenset({"command_and_control_cpu", "base_defense_upgrade"}),
+        have=have, available={"worker": 2}, caption="Turn 8",
     )
 
 
@@ -204,6 +230,8 @@ def main() -> None:
         "board-blue-opening.png": render_board(catalog, opening_board(catalog, "blue")),
         "board-green-opening.png": render_board(catalog, opening_board(catalog, "green")),
         "board-green-midgame.png": render_board(catalog, midgame_board(engine)),
+        "board-blue-late.png": render_board(catalog, late_board(engine)),
+        "board-blue-bombed.png": render_board(catalog, bombed_board(engine)),
         "deployment-blue-midplan.png": render_deployment(catalog, midgame_deployment(engine)),
         "spots-march.png": render_spots(catalog, march_spots()),
     }
