@@ -29,7 +29,7 @@ from cogs.tnp import battles as tnp_battles
 from cogs.tnp import core as tnp_core
 from cogs.tnp import table as tnp_table
 from cogs.tnp import turns as tnp_turns
-from cogs.tnp_views import ConquerPanelView, LobbyView, PlanPanelView, TableView, TradePanelView
+from cogs.tnp_views import ConquerPanelView, LobbyView, MyBoardView, PlanPanelView, TableView, TradePanelView
 from save_patches import suppressed_cog_saves
 from tnp.game import TnpGame
 
@@ -353,7 +353,6 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         first = sends[0][2]
         self.assertIn("Both seats have locked in.", first["content"])
         self.assertIn("reveal a ground unit from attack A to take area 14", first["content"])
-        self.assertIn(f"/{turn.game.table_message_id})", first["content"])
         # Attack A's one picture so far, area 14, where March stopped, and
         # after it both deployment boards as everybody sees them there,
         # each a message of its own.
@@ -361,7 +360,11 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([one.filename for one in sends[1][2]["files"]], ["tnp-spots.png"])
         self.assertFalse(sends[1][2]["allowed_mentions"].users)
         # The one asked is pinged, and nobody else may be.
-        self.assertIn("<@101> Answer from **My board**", first["content"])
+        self.assertIn("<@101> Open **My board** to take your turn.", first["content"])
+        # The button is under the post that asks, and under no other.
+        self.assertIsInstance(first["view"], MyBoardView)
+        self.assertEqual([one.label for one in first["view"].children], ["My board"])
+        self.assertNotIn("view", sends[1][2])
         self.assertEqual([one.id for one in first["allowed_mentions"].users], [101])
 
         conquer, _ = await turn.my_board("blue")
@@ -394,7 +397,9 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("March is over.", sends[5])
         self.assertIn("Production", sends[5])
         # Both seats are asked to trade: both pinged, on the last message alone.
-        self.assertIn("<@101> <@202> Open **My board**", sends[5])
+        self.assertIn("<@101> <@202> Open **My board** to take your turn.", sends[5])
+        self.assertEqual(["view" in one[2] for one in turn.channel.since(answered) if one[0] == "send"],
+                         [False] * 5 + [True])
         pings = [one[2]["allowed_mentions"] for one in turn.channel.since(answered) if one[0] == "send"]
         self.assertEqual([one.id for one in pings[5].users], [101, 202])
         self.assertFalse(any(one.users for one in pings[:5]))
@@ -413,13 +418,20 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         traded = len(turn.channel.requests)
         _, call = await turn.click(green_trade, ("lock",))
         (last,) = [one[2]["content"] for one in turn.channel.since(traded) if one[0] == "send"]
-        # The message that opens turn 2 carries the map it opens on.
-        (opened,) = [[one.filename for one in kwargs.get("files", [])]
-                     for kind, _, kwargs in turn.channel.since(traded) if kind == "send"]
-        self.assertEqual(opened, ["tnp-map-turn-2.png"])
+        # The message that opens turn 2 carries the map and is the table
+        # from then on: its buttons, and the old one left alone.
+        ((_, opened_id, opened),) = [one for one in turn.channel.since(traded) if one[0] == "send"]
+        self.assertEqual(opened["file"].filename, "tnp-map.png")
+        self.assertIs(type(opened["view"]), TableView)
+        self.assertEqual([one.id for one in opened["allowed_mentions"].users], [101, 202])
+        self.assertEqual(turn.game.table_message_id, opened_id)
+        self.assertEqual(turn.channel.since(traded)[-1][0], "send")
+        self.assertTrue(last.endswith("<@101> <@202> Open **My board** to take your turn."), last)
         self.assertIn("**Blue** (Alice) trades 3 blue minerals for 6 materials.", last)
         self.assertIn("**Green** (Bob) trades 3 blue minerals for 3 gold.", last)
-        self.assertIn("Turn 2: Infrastructure and Deployment.", last)
+        self.assertIn("**Turn 2**: Infrastructure and Deployment", last)
+        self.assertNotIn("Turn 2: Infrastructure", last)
+        self.assertIn("**Blue** (Alice) is planning.", last)
         # The clicker's panel is turn 2's plan, its board drawn again.
         self.assertIsInstance(call.view(), PlanPanelView)
         self.assertEqual(call.last()[0], "original.edit")
@@ -440,8 +452,27 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         # to turn 2.
         kinds = [kind for kind, _, _ in turn.channel.since(mark)]
         self.assertEqual(kinds.count("send"), 9)
-        self.assertEqual(kinds.count("edit"), 5)
-        self.assertEqual(len(kinds), 14)
+        self.assertEqual(kinds.count("edit"), 4)
+        self.assertEqual(len(kinds), 13)
+
+        # Turn 2's first lock-in edits the new table: the trades that
+        # ended turn 1 stay above its words, and whoever is asked below.
+        locked = len(turn.channel.requests)
+        plan, _ = await turn.my_board("blue")
+        await turn.lock(plan)
+        for task in turn.cog.boards.pending_tasks():
+            await task
+        ((kind, edited, edit),) = turn.channel.since(locked)
+        self.assertEqual((kind, edited), ("edit", opened_id))
+        self.assertIn("trades 3 blue minerals for 6 materials.", edit["content"])
+        self.assertIn("**Blue** (Alice) has locked in.", edit["content"])
+        self.assertIn("Open **My board** to take your turn.", edit["content"])
+        # Once the turn has moved on, nobody is asked for a plan.
+        moved = turn.match()
+        moved.phase = "march"
+        self.assertNotIn("to take your turn", turn.cog.table_text(turn.game, moved))
+        # And what the table opened with is on the record, for a restart.
+        self.assertEqual(TnpGame.from_dict(turn.game.to_dict()).table_post, turn.game.table_post)
 
 
 class TnpTurnRestartTests(unittest.IsolatedAsyncioTestCase):

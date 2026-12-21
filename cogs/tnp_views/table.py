@@ -6,7 +6,8 @@ each seat they hold: its player board, its pool and what it may do now
 the table is not theirs; and **Units seen**, anyone's, the units the
 game has shown of each seat (`tnp.turn.units_seen`), public by
 construction and sent to the clicker alone, so a look spends nothing
-from the channel's bucket.
+from the channel's bucket. `MyBoardView` is **My board** alone, under a
+turn's message that asks its players something.
 
 Persistent, its custom id fixed and carrying the game id, re-armed at
 startup. It saves nothing and changes nothing: what the panel shows is
@@ -56,3 +57,13 @@ class TableView(SafeView):
             await send_ephemeral(interaction, "You are watching this game: the boards are its players' alone.")
             return
         await self.cog.send_panels(interaction, game, seats)
+
+
+class MyBoardView(TableView):
+    """**My board** alone, under each post that asks for a turn. Its
+    custom id is the table's, so the one view armed for the game at
+    startup answers every copy."""
+
+    def __init__(self, cog, game_id: str) -> None:
+        super().__init__(cog, game_id)
+        self.remove_item(self.children[1])

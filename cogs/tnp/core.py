@@ -166,6 +166,9 @@ class CoreMixin:
         # The match is read once here, so a save that no longer loads is
         # logged as the game's, not found by the first click on it.
         MatchState.from_dict(game.match_state)
+        # By custom id alone, whatever the message: **My board** under every
+        # turn's post, and `/tnp show_game`'s copies of the table.
+        self.bot.add_view(TableView(self, game.game_id))
         if game.table_message_id is None:
             LOGGER.error(
                 "TNP game %s (#%s) is being played and has no table message to re-arm; "

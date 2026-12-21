@@ -34,7 +34,8 @@ import discord
 
 from cogs.tnp.battles import ROUND_FILENAME, battle_key, fighting
 from cogs.tnp_views import (
-    BATTLE_VIEWS, DEPLOYMENT, INFRASTRUCTURE, PanelState, empty_steps, panel_view, send_ephemeral,
+    BATTLE_VIEWS, DEPLOYMENT, INFRASTRUCTURE, MyBoardView, PanelState, empty_steps, panel_view,
+    send_ephemeral,
 )
 from cogs.tnp_helpers import seat_word
 from tnp import tokens
@@ -61,8 +62,6 @@ BOARD_FILENAME = "tnp-board-{seat}.png"
 DEPLOYMENT_FILENAME = "tnp-deployment-{seat}.png"
 #: Both seats' deployment boards, under a March message.
 SPOTS_FILENAME = "tnp-spots.png"
-#: The map a new turn opens on, under the message that opens it.
-TURN_MAP_FILENAME = "tnp-map-turn-{turn}.png"
 
 #: Discord's limit on a message's text.
 MESSAGE_LENGTH = 2000
@@ -167,11 +166,6 @@ class TurnMixin:
 
     def game_channel(self, game: TnpGame, fallback=None):
         return self.bot.get_channel(game.channel_id) or fallback
-
-    def table_link(self, game: TnpGame) -> Optional[str]:
-        if game.guild_id is None or game.channel_id is None or game.table_message_id is None:
-            return None
-        return f"https://discord.com/channels/{game.guild_id}/{game.channel_id}/{game.table_message_id}"
 
     # -- A seat's panel ------------------------------------------------------
 
@@ -381,7 +375,7 @@ class TurnMixin:
           own group) joined to its last round;
         - everything else -- March's end, Production, the trades, Cleanup
           -- one message after them, which where it opens the next turn
-          carries the map that turn opens on (`present`);
+          carries the map and becomes the table (`open_table`);
         - and **while a battle is on at the end**, the lines of its round
           so far, for the battle message, rather than a post.
         """
@@ -454,8 +448,8 @@ class TurnMixin:
 
     def closing_lines(self, game: TnpGame, result) -> list[str]:
         """What a post ends on: where the questions now asked are
-        answered -- **My board** on the table, or for a battle's, the
-        battle message."""
+        answered -- **My board**, under the post itself (`present`), or
+        for a battle's, the battle message."""
         if not result.prompts:
             return []
         ping = " ".join(f"<@{user_id}>" for user_id in self.asked_players(game, result))
@@ -464,11 +458,10 @@ class TurnMixin:
             link = self.battle_link(game)
             where = f"the battle message ({link})" if link else "the battle message"
             return [f"{ping}{self.render_text(result.prompts[0].ask, game)} Answer on {where}."]
-        link = self.table_link(game)
-        where = f"**My board** on the table ({link})" if link else "**My board** on the table"
+        closing = f"{ping}Open **My board** to take your turn."
         if len(result.prompts) == 1 and result.prompts[0].kind not in SIMULTANEOUS:
-            return [self.render_text(result.prompts[0].ask, game), f"{ping}Answer from {where}."]
-        return [f"{ping}Open {where} to answer."]
+            return [self.render_text(result.prompts[0].ask, game), closing]
+        return [closing]
 
     def handed_over(self, game: TnpGame, result, asked_before: Optional[str]) -> bool:
         """Whether a battle click passed the question to another person:
@@ -554,6 +547,16 @@ class TurnMixin:
             else:
                 await self.edit_battle_message(channel, game, match, plan.battle[1])
         pinged: list[int] = []
+        view = None
+        # A new turn opened -- Production and Trade and Cleanup done, the
+        # next Infrastructure asked: the post that says so carries the map
+        # (the author, 2026-12-18) and becomes the table (`open_table`).
+        opening = None
+        if (match is not None and match.winner is None and match.phase == PLAN
+                and posts and posts[-1].kind == "rest"):
+            opening = len(posts) - 1
+        table_opened = False
+        closing: list[str] = []
         # The ping goes on the last post with words of the turn's: a
         # spot's deployment boards may follow it.
         asking = next((index for index in range(len(posts) - 1, -1, -1)
@@ -561,17 +564,16 @@ class TurnMixin:
         if asking is not None and not new_battle:
             closing = self.closing_lines(game, result)
             if closing:
-                posts[asking].lines += closing
+                if asking != opening:
+                    posts[asking].lines += closing
                 pinged = self.asked_players(game, result)
-        # A new turn opened -- Production and Trade and Cleanup done, the
-        # next Infrastructure asked: the map goes under the message that
-        # says so (the author, 2026-12-18), on a send the lines cost
-        # anyway.
-        opening = None
-        if (match is not None and match.winner is None and match.phase == PLAN
-                and posts and posts[-1].kind == "rest"):
-            opening = len(posts) - 1
+                if not fighting(match):
+                    view = MyBoardView(self, game.game_id)
         for index, post in enumerate(posts):
+            if index == opening:
+                table_opened = await self.open_table(
+                    channel, game, match, post.lines, "\n".join(closing) or None, pinged)
+                continue
             text = "\n".join(self.render_text(line, game) for line in post.lines)
             files = []
             if post.kind == "round":
@@ -579,11 +581,9 @@ class TurnMixin:
             after = []
             if post.spots is not None:
                 after = [await self.spots_file(post.spots)]
-            if index == opening:
-                png = await self.draw_map(self.map_picture(match))
-                after.append(discord.File(io.BytesIO(png), filename=TURN_MAP_FILENAME.format(turn=match.turn)))
             await self.post(channel, game, text, list(post.pictures.values()),
-                            pinged if index == asking else (), files=files, after=after)
+                            pinged if index == asking else (), files=files, after=after,
+                            view=view if index == asking else None)
         if new_battle:
             await self.post_battle_message(channel, game, match, plan.battle[1],
                                            self.asked_players(game, result))
@@ -598,7 +598,7 @@ class TurnMixin:
             # The win was announced in the lines above, once: the table
             # becomes the final message, and the channel is archived.
             await self.finish_game(channel, game)
-        elif table_moved:
+        elif table_moved and not table_opened:
             await self.boards.refresh(channel, game)
 
     async def attack_file(self, spot: str, area: str, brief) -> discord.File:
@@ -608,19 +608,23 @@ class TurnMixin:
         return discord.File(io.BytesIO(png), filename=ATTACK_FILENAME.format(spot=spot, area=area))
 
     async def post(self, channel, game: TnpGame, text: str, pictures=(), pinged=(), files=(),
-                   after=()) -> None:
+                   after=(), view=None) -> None:
         """One message, with its attacks' pictures where it has any,
         `files` drawn already (a round's battle) before them and `after`
         (both deployment boards) after them -- and where the text is
         longer than Discord takes, the rest in the messages after it, the
-        pictures on the last. `pinged` are the users its mentions may
-        ping; every other mention is inert."""
+        pictures and `view`'s buttons on the last. `pinged` are the users
+        its mentions may ping; every other mention is inert."""
         chunks = split_text(text)
         drawn = list(files)
         for index, chunk in enumerate(chunks):
-            files = []
+            extra: dict = {}
             if index == len(chunks) - 1:
                 files = drawn + [await self.attack_file(*picture) for picture in pictures] + list(after)
+                if files:
+                    extra["files"] = files
+                if view is not None:
+                    extra["view"] = view
             mentions = discord.AllowedMentions.none()
             if pinged:
                 mentions = discord.AllowedMentions(
@@ -628,7 +632,7 @@ class TurnMixin:
                     users=[discord.Object(id=user_id) for user_id in pinged],
                 )
             try:
-                await channel.send(chunk, allowed_mentions=mentions, **({"files": files} if files else {}))
+                await channel.send(chunk, allowed_mentions=mentions, **extra)
             except discord.HTTPException as error:
                 LOGGER.error("Could not post a turn's lines in TNP game %s: %s", game.game_id, error)
                 return
@@ -678,4 +682,4 @@ def split_text(text: str) -> list[str]:
     return chunks or [""]
 
 
-__all__ = ["BATTLE_ELSEWHERE", "BOARD_FILENAME", "MAP_FILENAME", "TURN_MAP_FILENAME", "Post", "PostPlan", "TurnMixin", "split_text"]
+__all__ = ["BATTLE_ELSEWHERE", "BOARD_FILENAME", "MAP_FILENAME", "Post", "PostPlan", "TurnMixin", "split_text"]

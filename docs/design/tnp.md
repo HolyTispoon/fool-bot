@@ -736,8 +736,10 @@ far".
   table's lines and the table's two buttons, posted for everybody by
   default (the author, 2026-12-18) and ephemeral with `public` off.
   The interaction's own response, so it spends nothing from the
-  channel's bucket, and never the table the gate edits: a public one is
-  a picture of that moment.
+  channel's bucket. **A public one becomes the table** (the author,
+  2026-12-21: "every time that the bot posts the map, this latest
+  message should be the 'table'"); an ephemeral one, which the channel
+  cannot edit, is a look at that moment.
 
 ## Hidden information on Discord
 
@@ -943,17 +945,25 @@ taken the revealed piles off it.
   which the channel's bucket absorbs as a few seconds' wait on a busy
   March, never a failure. Then one message for the rest -- March's end, Production,
   the trades, Cleanup. **Where that message opens the next turn it
-  carries the map the turn opens on** (`tnp-map-turn-<n>.png`; the
-  author, 2026-12-18: "post a map after trading and production and
-  before the next round's infrastructure"), so the channel's history
-  holds the position each turn started from, which the table, edited in
-  place, does not. An upload on a send the lines cost anyway: no
-  request more.
+  carries the map** (the author, 2026-12-18: "post a map after trading
+  and production and before the next round's infrastructure") **and is
+  the table from then on** (`open_table`; the author, 2026-12-21): the
+  lines that ended the last turn, the table's words, who is asked, the
+  map and the table's buttons, in the one send. `adopt_table` moves
+  `table_message_id` to it and drops the old table's pending write, so
+  each turn's table stays in the channel as that turn left it, less
+  whatever the gate had not yet written; its buttons still answer. The
+  lines are kept on the record (`TnpGame.table_post`), because an edit
+  replaces the whole text and the trades would go with it; the ask is
+  shown only while that turn's plans are being made.
   The reveal's lines lead into the first spot's. A message ends on what
   is asked now: a seat's March question with its ask, or both seats'
-  plans or trades, and where they are answered -- **My board** on the
-  table, linked by the table's message link (no request: the link is
-  built from its ids).
+  plans or trades, and "Open **My board** to take your turn", with
+  **My board** under that message itself (`MyBoardView`; the author,
+  2026-12-21) rather than a link to the table. The button is the
+  table's by its custom id and opens the seat's panel as it is when
+  pressed, so an older message's never goes stale; the startup sweep
+  arms it by custom id alone, for every message that carries it.
   **Whoever is asked is pinged there** (the author, 2026-11-06, on
   PR #712): their mention on that last message, each person once, with
   `allowed_mentions` naming them alone; nothing else TNP posts pings
@@ -1015,15 +1025,15 @@ taken the revealed piles off it.
 measured by `test_a_whole_turn_from_infrastructure_to_cleanup` over
 `tests/codex_cog_fakes.py`'s channel, from the first plan click to turn
 2, for a turn with two neutral conquests -- one asking which unit is
-revealed -- a harvest each and both seats trading: **fourteen**, nine
-sends and five table edits. Blue's lock-in: one edit (the text). Green's:
+revealed -- a harvest each and both seats trading: **thirteen**, nine
+sends and four table edits. Blue's lock-in: one edit (the text). Green's:
 the reveal and area 14's attack, with its picture, a send, the
 deployment boards a send, and the table, an edit. Blue's conquest: area
 14's rest, area 15's and area 13's, each a send with its picture, the
 deployment boards after A and after B a send each, March's end and
 Production a send, and the table an edit. Blue's
-trade: one edit. Green's: the trades, Cleanup and turn 2 a send, and
-the table an edit. Every plan click, every panel and every **My board**
+trade: one edit. Green's: the trades, Cleanup and turn 2 a send, which is
+the new table. Every plan click, every panel and every **My board**
 is an interaction's own route and spends none of it. With the gate's
 real six-second window, edits inside one window collapse into one
 trailing write, so the count is at most this.
