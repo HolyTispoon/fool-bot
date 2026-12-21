@@ -558,13 +558,14 @@ same every turn. So:
 - **The production cap is boxes** beside the facility's name, after a
   small "prod", filled as units are placed on it.
 - **A unit is a row**: how many are in production this turn, "+2" in a
-  square dashed in its type's colour (infantry green, armored red, air
+  square outlined in its type's colour (infantry green, armored red, air
   blue) and empty for none, its name, its cost, and its
   three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
   under one heading a bay, "vs." over Inf, Arm and Air. **Every unit
   shows all of it, whether or not its seat can build it** (the author,
   2026-12-21), since what an upgrade or a facility would open is what
-  the plan weighs: one it cannot is named in grey, and one waiting on its
+  the plan weighs: one it cannot is named in grey, its square dashed where
+  a unit it can build has a full line, and one waiting on its
   upgrade alone carries the upgrade's chip under its traits.
 - **Its traits are the line under its name** (the author, 2026-12-21),
   in the rules' own names, wrapped between traits and never inside one.
@@ -575,14 +576,14 @@ same every turn. So:
   the board's far edge did not read as its own).
 - **The available units are counted at the foot** (the author,
   2026-12-21): `SeatState.available`, the units at the base ready to
-  deploy (TNP 2.3), in solid squares, and beside the heading how many
+  deploy (TNP 2.3), in filled squares, and beside the heading how many
   the seat has wherever they are (`turn.owned`, less what is placed this
   turn). The bays counted those too until the author (2026-12-21) found
-  the same number twice: a bay counts only what is in production, dashed
-  because it is not finished.
+  the same number twice: a bay counts only what is in production, in an
+  outlined square because it is not finished.
 - **A structure bought this turn is "Under construction"** until
   Production and Trade finishes it (TNP 5.2; the author, 2026-12-21, in
-  place of "Placed"), in amber. Its units' counters stay as they are.
+  place of "Placed"), in amber.
 - **Left out**, because it never changes and is said where it is
   needed: initiative and the full unit text (`/tnp unit`), the d12's
   numbers, the advanced game's limits, supply left (the panel refuses
@@ -878,15 +879,12 @@ panel still says what it chose** -- "You have locked in your production
 and deployment choices. The game awaits the other player." and the
 plan in words, from the saved plan with no prompt asked
 (`plan_summary_lines`, `Tnp.locked_plan_lines`) -- and **what a
-facility is producing is placed on it, as the table places a unit's
-counter on its structure**: in the facility's own bay, a stack of counters for each unit queued there -- the seat's
-colour round it, its type's stripe, the name on the top one, fanned with
-the count on it -- and after them each of its upgrades placed
-(`render._placed_here`, `_counter`, off `BoardBrief.queued_units` and
-`queued`), in place of the "Producing n" chip. The chip and the cards'
-small "queued" marks did not say what was produced; a band under the
-header, then a band in each column, were tried first and the counters
-chosen (the author, 2026-11-26). **Three defense spots and one card a
+facility is producing is on its units' own rows**: "+2" in the unit's
+square (`render._production_square`, off `BoardBrief.queued_units`), and
+"Under construction" where an upgrade is placed. Stacks of the units'
+counters at the head of the bay (the author, 2026-11-26) said it until
+the squares did, and were taken off as the same number twice (the
+author, 2026-12-21). **Three defense spots and one card a
 territory** (TNP 2.5, the author, 2026-11-06) are the model's:
 `check_plan` refuses a fourth territory defended and a territory in two
 spots, and `PlanOptions.cards` says where each territory's card is, so
