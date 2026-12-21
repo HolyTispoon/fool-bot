@@ -557,14 +557,14 @@ same every turn. So:
   or which facility it requires first.
 - **The production cap is boxes** beside the facility's name, after a
   small "prod", filled as units are placed on it.
-- **A unit is a row**: how many the seat has on its type's colour
-  (infantry green, armored red, air blue), its name, its cost, and its
+- **A unit is a row**: how many are in production this turn, "+2" in a
+  square dashed in its type's colour (infantry green, armored red, air
+  blue) and empty for none, its name, its cost, and its
   three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
   under one heading a bay, "vs." over Inf, Arm and Air. **Every unit
   shows all of it, whether or not its seat can build it** (the author,
   2026-12-21), since what an upgrade or a facility would open is what
-  the plan weighs: one it cannot is named in grey, its square dashed in
-  its type's colour while the seat has none, and one waiting on its
+  the plan weighs: one it cannot is named in grey, and one waiting on its
   upgrade alone carries the upgrade's chip under its traits.
 - **Its traits are the line under its name** (the author, 2026-12-21),
   in the rules' own names, wrapped between traits and never inside one.
@@ -575,8 +575,11 @@ same every turn. So:
   the board's far edge did not read as its own).
 - **The available units are counted at the foot** (the author,
   2026-12-21): `SeatState.available`, the units at the base ready to
-  deploy (TNP 2.3), where the bays count every unit the seat has
-  wherever it is (`turn.owned`, less what is placed this turn).
+  deploy (TNP 2.3), in solid squares, and beside the heading how many
+  the seat has wherever they are (`turn.owned`, less what is placed this
+  turn). The bays counted those too until the author (2026-12-21) found
+  the same number twice: a bay counts only what is in production, dashed
+  because it is not finished.
 - **A structure bought this turn is "Under construction"** until
   Production and Trade finishes it (TNP 5.2; the author, 2026-12-21, in
   place of "Placed"), in amber. Its units' counters stay as they are.
@@ -1055,7 +1058,8 @@ taken the revealed piles off it.
   Production, which keeps the ask and its ping, and come before the
   post that opens the next turn. **Available units** there are the ones
   at the base (TNP 2.3): units still in a spot come home at Cleanup, and
-  the bays count them.
+  the heading counts them ("9 of the 13 you have"). The bays' squares are
+  empty, since the queues are finished.
 - **A battle met in March** posts its opening lines on its spot's
   message, and the battle its own message after it (below).
 

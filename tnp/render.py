@@ -1229,12 +1229,11 @@ def _cell_left(right: float, index: int) -> float:
 def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool, waits: bool,
               shared: Sequence[str], left: float, y: float, right: float) -> float:
     """
-    A unit's row: how many the seat has, its name over its own traits,
-    its cost and its three ratings (TNP 4.1); the y under it. **Every unit
-    has all of it, whether or not the seat can build it** (the author,
-    2026-12-21): one it cannot is named in grey, and beside a dashed
-    square where the seat has none. One that `waits` on its upgrade alone
-    has the upgrade's chip under its traits.
+    A unit's row: how many are in production this turn, its name over its
+    own traits, its cost and its three ratings (TNP 4.1); the y under it.
+    **Every unit has all of it, whether or not the seat can build it**
+    (the author, 2026-12-21): one it cannot is named in grey. One that
+    `waits` on its upgrade alone has the upgrade's chip under its traits.
     """
     small = font(BOARD_SMALL, bold=False)
     name_x, cells = left + BAY_COUNT + 16, _cell_left(right, 0)
@@ -1249,12 +1248,8 @@ def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool
             lines.append(words)
     height = BAY_ROW + BAY_LINE * len(lines) - (12 if lines else 0)
     middle = y + BAY_ROW / 2
-    face, have = font(BOARD_SMALL), int(brief.have.get(unit.slug, 0))
-    if ready or have:
-        _count_square(draw, unit, have, left, middle)
-    else:
-        _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2),
-                    TYPE_COLOURS[unit.type][0], width=5)
+    face = font(BOARD_SMALL)
+    _production_square(draw, unit, int(brief.queued_units.get(unit.slug, 0)), left, middle)
     draw.text((name_x, middle), unit.name, font=face, fill=INK if ready else MUTED, anchor="lm")
     _cost_run(draw, unit.cost, cells - 16, middle)
     for index, words in enumerate(lines):
@@ -1274,6 +1269,16 @@ def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool
                                fill=RATING_FILLS[rating])
         draw.text((cell_x + BAY_CELL / 2, y + 6 + cell_h / 2), rating.shown, font=font(52), fill=INK, anchor="mm")
     return y + height
+
+
+def _production_square(draw, unit: Unit, count: int, left: float, middle: float) -> None:
+    """The units of a kind placed this turn, not finished until Production
+    and Trade (TNP 5.2): "+2" in a dashed square, empty for none -- never
+    the solid square, which counts the units available."""
+    colour, ink = TYPE_COLOURS[unit.type]
+    _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2), colour, width=5)
+    if count:
+        draw.text((left + BAY_COUNT / 2, middle), f"+{count}", font=font(BOARD_SMALL), fill=ink, anchor="mm")
 
 
 def _count_square(draw, unit: Unit, count: int, left: float, middle: float) -> None:
