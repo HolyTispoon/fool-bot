@@ -107,7 +107,7 @@ def bombed_board(engine: RulesEngine) -> BoardBrief:
     return BoardBrief(
         seat="blue", pool={"materials": 1},
         built=frozenset({"barracks", "base_defenses", "robotic_facility"}),
-        queued=frozenset({"command_and_control_cpu", "base_defense_upgrade"}),
+        queued=frozenset({"command_and_control_cpu", "base_defense_upgrade", "barracks_upgrade"}),
         have=have, available={"worker": 2}, caption="Turn 8",
     )
 

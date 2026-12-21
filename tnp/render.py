@@ -1064,6 +1064,9 @@ BOARD_HEADER = 152
 BOARD_SMALL = 44
 #: A mark's own label -- "vs." over the ratings, "prod" by the cap.
 BOARD_LABEL = 34
+#: A structure bought this turn, finished at Production and Trade
+#: (TNP 5.2; the word the author's, 2026-12-21).
+UNDER_CONSTRUCTION = "Under construction"
 #: The bays as two rows of two, each facility in the same place all game.
 BOARD_BAYS = (("barracks", "factory"), ("base_defenses", "airport"))
 
@@ -1072,6 +1075,8 @@ BAY_HEAD = 112
 BAY_ROW = 92
 #: A line of a unit's traits, under its name.
 BAY_LINE = 50
+#: A line that holds an upgrade's chip, or a facility's under its name.
+BAY_CHIP = 64
 #: A rating's cell and the space between two.
 BAY_CELL, BAY_CELL_GAP = 94, 6
 #: The square with how many of a unit the seat has.
@@ -1166,17 +1171,24 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
             draw.rounded_rectangle((cursor, middle - pip / 2, cursor + pip, middle + pip / 2), radius=5,
                                    fill=INK if index < placed else WHITE, outline=INK, width=4)
             cursor += pip + 6
-        draw.text((_cell_left(right, 1) + BAY_CELL / 2, middle - 48), "vs.", font=label, fill=SOFT_INK, anchor="mm")
-        for index, kind in enumerate(UnitType):
-            draw.text((_cell_left(right, index) + BAY_CELL / 2, middle), TYPE_SHORT[kind], font=small,
-                      fill=SOFT_INK, anchor="mm")
-    elif slug in brief.queued:
-        _state_chip(draw, "Placed", right, middle, placed=True)
-    else:
-        needs = facility.requires if facility.requires not in brief.built else None
-        _state_chip(draw, f"Requires {catalog.name(needs)}" if needs else "Build", right, middle,
-                    cost=facility.build_cost)
+    draw.text((_cell_left(right, 1) + BAY_CELL / 2, middle - 48), "vs.", font=font(BOARD_LABEL, bold=False),
+              fill=SOFT_INK, anchor="mm")
+    for index, kind in enumerate(UnitType):
+        draw.text((_cell_left(right, index) + BAY_CELL / 2, middle), TYPE_SHORT[kind], font=small,
+                  fill=SOFT_INK, anchor="mm")
     y += BAY_HEAD
+    if not built:
+        placed, cost, words = slug in brief.queued, facility.build_cost, "Build"
+        if placed:
+            words, cost = UNDER_CONSTRUCTION, None
+        elif facility.requires and facility.requires not in brief.built:
+            words = f"Requires {catalog.name(facility.requires)}"
+        # Beside the name where it fits before the ratings, else under it.
+        chip = _chip_width(words, cost)
+        chip_x = left + title.getlength(facility.name) + 24
+        if chip_x + chip + 20 > _cell_left(right, 0):
+            chip_x, middle, y = left, y + BAY_CHIP / 2, y + BAY_CHIP + 12
+        _state_chip(draw, words, chip_x + chip, middle, cost=cost, placed=placed)
 
     # A trait every unit here has is said once.
     shared = [trait for trait in catalog.units[facility.units[0]].traits
@@ -1190,25 +1202,8 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
         y = _placed_here(draw, catalog, brief, slug, left, y, right)
     for one in facility.units:
         unit = catalog.units[one]
-        ready = built and (unit.upgrade is None or unit.upgrade in brief.built)
-        have = int(brief.have.get(one, 0))
-        if ready or have:
-            y = _unit_row(draw, unit, have, ready, shared, left, y, right)
-        if ready or (have and not built):
-            continue
-        # The unit waits on its upgrade, or its whole facility.
-        middle = y + BAY_ROW / 2
-        name_x = left + BAY_COUNT + 16
-        if have:
-            words = catalog.name(unit.upgrade)
-        else:
-            words = unit.name
-            _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2),
-                        TYPE_COLOURS[unit.type][0], width=5)
-        draw.text((name_x, middle), words, font=small, fill=MUTED, anchor="lm")
-        if built:
-            _upgrade_chip(draw, catalog, brief, unit.upgrade, right, middle, "Build" if have else "Upgrade")
-        y += BAY_ROW
+        waits = built and unit.upgrade is not None and unit.upgrade not in brief.built
+        y = _unit_row(draw, catalog, brief, unit, built and not waits, waits, shared, left, y, right)
 
     upgrade = facility.infrastructure_upgrade
     if built and upgrade not in brief.built:
@@ -1216,9 +1211,13 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
         words = f"Raise prod cap to {facility.upgraded_production_cap}"
         if facility.unit_upgrades_allowed_upgraded > facility.unit_upgrades_allowed:
             words += ", second upgrade"
-        draw.text((left, middle), words, font=small, fill=MUTED, anchor="lm")
+        # The chip is wider under construction, and the words then wrap.
+        chip = _upgrade_chip_width(catalog, brief, upgrade, "Build")
+        lines = _wrap(words, small, right - left - chip - 16)
+        for index, line in enumerate(lines):
+            draw.text((left, middle + BAY_LINE * index), line, font=small, fill=MUTED, anchor="lm")
         _upgrade_chip(draw, catalog, brief, upgrade, right, middle)
-        y += BAY_ROW
+        y += BAY_ROW + BAY_LINE * (len(lines) - 1)
     return y + 16
 
 
@@ -1227,11 +1226,16 @@ def _cell_left(right: float, index: int) -> float:
     return right - (3 - index) * BAY_CELL - (2 - index) * BAY_CELL_GAP
 
 
-def _unit_row(draw, unit: Unit, have: int, ready: bool, shared: Sequence[str], left: float, y: float,
-              right: float) -> float:
-    """A unit's row: how many the seat has, its name over its own traits,
-    its cost and its three ratings (TNP 4.1); the y under it. A unit the
-    seat has but cannot build now is named in grey, without its cost."""
+def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool, waits: bool,
+              shared: Sequence[str], left: float, y: float, right: float) -> float:
+    """
+    A unit's row: how many the seat has, its name over its own traits,
+    its cost and its three ratings (TNP 4.1); the y under it. **Every unit
+    has all of it, whether or not the seat can build it** (the author,
+    2026-12-21): one it cannot is named in grey, and beside a dashed
+    square where the seat has none. One that `waits` on its upgrade alone
+    has the upgrade's chip under its traits.
+    """
     small = font(BOARD_SMALL, bold=False)
     name_x, cells = left + BAY_COUNT + 16, _cell_left(right, 0)
     # Wrapped between traits, never inside one ("Splash damage").
@@ -1245,16 +1249,24 @@ def _unit_row(draw, unit: Unit, have: int, ready: bool, shared: Sequence[str], l
             lines.append(words)
     height = BAY_ROW + BAY_LINE * len(lines) - (12 if lines else 0)
     middle = y + BAY_ROW / 2
-    face = font(BOARD_SMALL)
-    _count_square(draw, unit, have, left, middle)
+    face, have = font(BOARD_SMALL), int(brief.have.get(unit.slug, 0))
+    if ready or have:
+        _count_square(draw, unit, have, left, middle)
+    else:
+        _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2),
+                    TYPE_COLOURS[unit.type][0], width=5)
     draw.text((name_x, middle), unit.name, font=face, fill=INK if ready else MUTED, anchor="lm")
-    if ready:
-        _cost_run(draw, unit.cost, cells - 16, middle)
+    _cost_run(draw, unit.cost, cells - 16, middle)
     for index, words in enumerate(lines):
         draw.text((name_x, y + BAY_ROW - 12 + BAY_LINE * (index + 0.5) - 6), words, font=small, fill=SOFT_INK,
                   anchor="lm")
+    if waits:
+        width = _upgrade_chip_width(catalog, brief, unit.upgrade, "Upgrade")
+        height += BAY_CHIP + 8
+        _upgrade_chip(draw, catalog, brief, unit.upgrade, name_x + width, y + height - BAY_CHIP / 2 - 6, "Upgrade",
+                      height=BAY_CHIP - 4)
     # The cells as tall as a name and one line of traits, whatever wraps.
-    cell_h = min(height, BAY_ROW + BAY_LINE - 12) - 12
+    cell_h = (BAY_ROW + BAY_LINE - 12 if lines else BAY_ROW) - 12
     for index, kind in enumerate(UnitType):
         rating = unit.rating(kind)
         cell_x = _cell_left(right, index)
@@ -1292,11 +1304,15 @@ def _cost_width(cost) -> float:
     return sum(parts) + 16 * (len(parts) - 1)
 
 
-def _state_chip(draw, words: str, right: float, middle: float, *, cost=None, placed: bool = False) -> None:
+def _chip_width(words: str, cost=None) -> float:
+    return 48 + font(BOARD_SMALL, bold=False).getlength(words) + (18 + _cost_width(cost) if cost else 0)
+
+
+def _state_chip(draw, words: str, right: float, middle: float, *, cost=None, placed: bool = False,
+                height: float = 76) -> None:
     """What may be built, its right edge at `right`: amber once placed
     this turn, else outlined with its cost."""
-    face, pad, height = font(BOARD_SMALL, bold=False), 24, 76
-    width = 2 * pad + face.getlength(words) + (18 + _cost_width(cost) if cost else 0)
+    face, pad, width = font(BOARD_SMALL, bold=False), 24, _chip_width(words, cost)
     fill = RATING_FILLS[Rating.FAIR] if placed else WHITE
     draw.rounded_rectangle((right - width, middle - height / 2, right, middle + height / 2), radius=height / 2,
                            fill=fill, outline=None if placed else RULE, width=0 if placed else 4)
@@ -1305,12 +1321,18 @@ def _state_chip(draw, words: str, right: float, middle: float, *, cost=None, pla
         _cost_run(draw, cost, right - pad, middle)
 
 
-def _upgrade_chip(draw, catalog: Catalog, brief: BoardBrief, slug: str, right: float, middle: float,
-                  words: str = "Build") -> None:
+def _upgrade_chip_width(catalog: Catalog, brief: BoardBrief, slug: str, words: str) -> float:
     if slug in brief.queued:
-        _state_chip(draw, "Placed", right, middle, placed=True)
+        return _chip_width(UNDER_CONSTRUCTION)
+    return _chip_width(words, catalog.upgrades[slug].cost)
+
+
+def _upgrade_chip(draw, catalog: Catalog, brief: BoardBrief, slug: str, right: float, middle: float,
+                  words: str = "Build", height: float = 76) -> None:
+    if slug in brief.queued:
+        _state_chip(draw, UNDER_CONSTRUCTION, right, middle, placed=True, height=height)
     else:
-        _state_chip(draw, words, right, middle, cost=catalog.upgrades[slug].cost)
+        _state_chip(draw, words, right, middle, cost=catalog.upgrades[slug].cost, height=height)
 
 
 def _counter_width(catalog: Catalog, slug: str, count: int) -> float:
@@ -1372,15 +1394,15 @@ def _placed_here(draw, catalog: Catalog, brief: BoardBrief, slug: str, left: flo
 def _base_upgrades(draw, catalog: Catalog, brief: BoardBrief, y: float) -> float:
     """The upgrades of the base itself, of no facility -- the Command and
     Control CPU, which opens attack spot C (TNP 2.4, 2.5) -- **each one
-    pill**, its name, what it does and its cost, or that it is placed or
-    built, together (the author, 2026-12-21); the y under them."""
+    pill**, its name, what it does and its cost, or that it is under
+    construction or built, together (the author, 2026-12-21); the y under them."""
     name_face, face, pad, gap, height = font(BOARD_SMALL), font(BOARD_SMALL, bold=False), 30, 24, 84
     for slug, upgrade in catalog.upgrades.items():
         if upgrade.kind != "base":
             continue
         does = "opens attack spot C"
-        state = "Built" if slug in brief.built else "Placed" if slug in brief.queued else None
-        fill = {"Built": RATING_FILLS[Rating.STRONG], "Placed": RATING_FILLS[Rating.FAIR]}.get(state, WHITE)
+        state = "Built" if slug in brief.built else UNDER_CONSTRUCTION if slug in brief.queued else None
+        fill = {"Built": RATING_FILLS[Rating.STRONG], UNDER_CONSTRUCTION: RATING_FILLS[Rating.FAIR]}.get(state, WHITE)
         end_w = name_face.getlength(state) if state else _cost_width(upgrade.cost)
         name_w = name_face.getlength(upgrade.name)
         width = 2 * pad + name_w + 14 + face.getlength(does) + gap + end_w
@@ -1405,7 +1427,8 @@ def _available_strip(draw, catalog: Catalog, brief: BoardBrief, y: float) -> flo
     total, have = sum(brief.available.values()), sum(brief.have.values())
     title = font(56)
     draw.text((BOARD_PAD, y + 40), "Available units", font=title, fill=INK, anchor="lm")
-    draw.text((BOARD_PAD + title.getlength("Available units") + 26, y + 40), f"all {have}" if total == have else f"{total} of the {have} you have",
+    counted = f"all {have}" if total == have else f"{total} of the {have} you have"
+    draw.text((BOARD_PAD + title.getlength("Available units") + 26, y + 40), counted,
               font=font(BOARD_SMALL, bold=False), fill=SOFT_INK, anchor="lm")
     y += 84
     face, x = font(BOARD_SMALL, bold=False), BOARD_PAD

@@ -560,22 +560,26 @@ same every turn. So:
 - **A unit is a row**: how many the seat has on its type's colour
   (infantry green, armored red, air blue), its name, its cost, and its
   three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
-  under one heading a bay, "vs." over Inf, Arm and Air. A unit still to
-  be unlocked is its name and its upgrade's cost, its empty square
-  dashed in its type's colour; one the seat has but cannot build now, its
-  facility or upgrade destroyed, keeps its traits and ratings, its name
-  grey and no cost.
+  under one heading a bay, "vs." over Inf, Arm and Air. **Every unit
+  shows all of it, whether or not its seat can build it** (the author,
+  2026-12-21), since what an upgrade or a facility would open is what
+  the plan weighs: one it cannot is named in grey, its square dashed in
+  its type's colour while the seat has none, and one waiting on its
+  upgrade alone carries the upgrade's chip under its traits.
 - **Its traits are the line under its name** (the author, 2026-12-21),
   in the rules' own names, wrapped between traits and never inside one.
   A trait every unit of a facility has is said once under the heading --
   "Every unit: Base Defense".
 - **The Command and Control CPU is one pill** -- its name, what it does
-  and its cost, or Placed, or Built (the author, 2026-12-21: a cost at
+  and its cost, or Under construction, or Built (the author, 2026-12-21: a cost at
   the board's far edge did not read as its own).
 - **The available units are counted at the foot** (the author,
   2026-12-21): `SeatState.available`, the units at the base ready to
   deploy (TNP 2.3), where the bays count every unit the seat has
   wherever it is (`turn.owned`, less what is placed this turn).
+- **A structure bought this turn is "Under construction"** until
+  Production and Trade finishes it (TNP 5.2; the author, 2026-12-21, in
+  place of "Placed"), in amber. Its units' counters stay as they are.
 - **Left out**, because it never changes and is said where it is
   needed: initiative and the full unit text (`/tnp unit`), the d12's
   numbers, the advanced game's limits, supply left (the panel refuses
