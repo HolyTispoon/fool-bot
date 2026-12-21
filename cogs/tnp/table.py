@@ -9,8 +9,10 @@ Discord"):
 - **The table** is the one public message: the map (`tnp.briefs.map_brief`,
   public by construction -- each seat's open information beside it), the
   turn and the phase, and who has locked in (`tnp.formatting.table_lines`),
-  with **My board** and **Units seen** under it. `/tnp show_game` shows
-  the same to whoever asks, public unless `public` is turned off.
+  with **My board** and **Units seen** under it. **The latest message
+  with the map is the table** (the author, 2026-12-21): the post that
+  opens a turn (`open_table`), and a public `/tnp show_game`, each take
+  over from the one before, which stands as it was.
 - **A panel** is one seat's, ephemeral, to its player alone, and its
   controls: `cogs/tnp/turns.py`.
 
@@ -32,12 +34,17 @@ from cogs.tnp_helpers import UNAVAILABLE, channel_name, lobby_channel_name, tnp_
 from cogs.tnp.turns import MAP_FILENAME
 from cogs.tnp_views import LobbyView, TableView, send_ephemeral
 from tnp.briefs import map_brief
-from tnp.formatting import map_caption, seen_lines, table_lines
+from tnp.components import PLAN
+from tnp.formatting import map_caption, phase_heading, seen_lines, table_lines
 from tnp.game import GameStatus, RuleRefusal, TnpGame
 from tnp.render import render_map
 from tnp.turn import units_seen
 
 LOGGER = logging.getLogger(__name__)
+
+#: The longest text a turn's table opens with, short of Discord's 2,000
+#: so the table's own words have room to change under it.
+TABLE_LENGTH = 1800
 
 
 class TableMixin:
@@ -182,18 +189,81 @@ class TableMixin:
 
     # -- The table -----------------------------------------------------------
 
-    def table_text(self, game: TnpGame, match) -> str:
-        """The table's words: the model's lines, rendered."""
+    def table_words(self, game: TnpGame, match) -> str:
+        """The table's own words: the model's lines, rendered."""
         return "\n".join(
             self.render_text(line, game) for line in table_lines(self.engine, game, match)
         )
 
+    def table_text(self, game: TnpGame, match) -> str:
+        """The whole of the table's message: where a turn's post opened
+        it (`TnpGame.table_post`), the lines that ended the last turn
+        first, and while this turn's plans are being made, who is asked
+        for them last."""
+        post = game.table_post or {}
+        parts = [self.render_text(line, game) for line in post.get("lines") or []]
+        parts.append(self.table_words(game, match))
+        if (post.get("closing") and match.winner is None
+                and (match.turn, match.phase) == (post.get("turn"), PLAN)):
+            parts.append(post["closing"])
+        return "\n".join(parts)
+
+    def adopt_table(self, channel, game: TnpGame, message, png: bytes, text: str,
+                    post: Optional[dict] = None) -> None:
+        """A message just posted with the map, taken as the table: its id
+        and its words on the record, the old table's pending write
+        dropped, and the gate told what is already up."""
+        game.table_message_id = message.id
+        game.table_post = post
+        self.service.save()
+        self.boards.forget(game)
+        self.boards.posted(channel, game, message, png, text)
+
+    async def open_table(self, channel, game: TnpGame, match, lines, closing, pinged) -> bool:
+        """
+        The post that opens a turn, as the new table: the lines that
+        ended the last turn, the table's words, who is asked, the map and
+        the table's buttons, in one send. Lines too many for one message
+        go up before it. A failure is logged, and the old table stands.
+        """
+        heading = phase_heading(match).replace("**", "")
+        # The table's own first line says the turn and the phase.
+        lines = [line for line in lines if line.rstrip(".") != heading]
+        early: list[str] = []
+        before = game.table_post
+        try:
+            while True:
+                post = {"turn": match.turn, "lines": lines, "closing": closing}
+                game.table_post = post
+                text = self.table_text(game, match)
+                if len(text) <= TABLE_LENGTH or not lines:
+                    break
+                early.append(lines[0])
+                lines = lines[1:]
+        finally:
+            game.table_post = before
+        if early:
+            await self.post(channel, game, "\n".join(self.render_text(line, game) for line in early))
+        png = await self.draw_map(self.map_picture(match))
+        try:
+            message = await channel.send(
+                text,
+                file=discord.File(io.BytesIO(png), filename=MAP_FILENAME),
+                view=TableView(self, game.game_id),
+                allowed_mentions=discord.AllowedMentions(
+                    everyone=False, roles=False, users=[discord.Object(id=one) for one in pinged],
+                ),
+            )
+        except discord.HTTPException as error:
+            LOGGER.error("Could not post the turn's table in TNP game %s: %s", game.game_id, error)
+            return False
+        self.adopt_table(channel, game, message, png, text, post)
+        return True
+
     async def post_table_message(self, channel, game: TnpGame, match):
-        """The table sent, its picture handed to the gate as the one on
-        the message (`BoardRefresher.posted`), so the gate's next write
-        skips what is already up."""
+        """A table sent with its own words alone."""
         png = await asyncio.to_thread(render_map, self.catalog, map_brief(match, map_caption(match)))
-        text = self.table_text(game, match)
+        text = self.table_words(game, match)
         message = await channel.send(
             text,
             file=discord.File(io.BytesIO(png), filename=MAP_FILENAME),
@@ -216,10 +286,7 @@ class TableMixin:
             LOGGER.error("Could not post the table of TNP game %s; it needs /tnp resume: %s",
                          game.game_id, error)
             return None
-        game.table_message_id = message.id
-        self.service.save()
-        self.boards.forget(game)
-        self.boards.posted(channel, game, message, png, text)
+        self.adopt_table(channel, game, message, png, text)
         return message
 
     # -- Units seen and /tnp show_game ----------------------------------------
@@ -243,9 +310,11 @@ class TableMixin:
         The table as it stands, to whoever asks -- the map with each
         seat's open information, the table's lines, **My board** and
         **Units seen** -- anyone's, since all of it is public. Public by
-        default (the author, 2026-12-18), ephemeral with `public` off; either way the interaction's own response, so it
-        spends nothing from the channel's bucket, and it is never the
-        table the gate keeps.
+        default (the author, 2026-12-18), ephemeral with `public` off;
+        either way the interaction's own response, so it spends nothing
+        from the channel's bucket. **A public one becomes the table**
+        (the author, 2026-12-21); an ephemeral one cannot be edited
+        through the channel and is only a look.
         """
         service = self.service
         if service is None:
@@ -258,13 +327,20 @@ class TableMixin:
         await interaction.response.defer(ephemeral=not public, thinking=True)
         match = service.load(game)
         png = await asyncio.to_thread(render_map, self.catalog, map_brief(match, map_caption(match)))
-        await interaction.followup.send(
-            self.table_text(game, match),
+        text = self.table_words(game, match)
+        message = await interaction.followup.send(
+            text,
             file=discord.File(io.BytesIO(png), filename=MAP_FILENAME),
             view=TableView(self, game.game_id),
             ephemeral=not public,
             allowed_mentions=discord.AllowedMentions.none(),
         )
+        if public and game.status is GameStatus.PLAYING:
+            channel = self.game_channel(game, interaction.channel)
+            self.adopt_table(channel, game, message, png, text)
+            # A click answered while this was drawn and sent wrote to the
+            # old table: a pass that writes only if something moved.
+            await self.boards.refresh(channel, game)
 
     # -- /tnp resume ---------------------------------------------------------
 
@@ -298,7 +374,9 @@ class TableMixin:
         # The step the bot owed, where it said something, posted as a
         # turn's lines are -- and a battle being fought put up afresh on a
         # message of its own -- before the fresh table.
+        before = game.table_message_id
         await self.present(channel, game, result, fresh_battle=True)
-        message = await self.post_table(channel, game)
-        said = "The table is back up." if message is not None else "I could not post the table."
+        # A step that opened a turn has posted the table already.
+        up = game.table_message_id != before or await self.post_table(channel, game) is not None
+        said = "The table is back up." if up else "I could not post the table."
         await interaction.followup.send(f"Found {found}. {said}", ephemeral=True)

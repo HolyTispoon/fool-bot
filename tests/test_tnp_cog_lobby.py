@@ -419,10 +419,14 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(shown.kwargs["view"], TableView)
         self.assertIn("**Turn 1**: Infrastructure and Deployment", shown.args[0])
         self.assertEqual(table.channel.send.await_count, sent_before)
-        # Posted for everybody by default.
+        self.assertEqual(table.game.table_message_id, TABLE_MESSAGE)
+        # Posted for everybody by default, and the table from then on.
         call = interaction(table.blue, guild=table.guild)
+        call.followup.send.return_value = mock.MagicMock(id=TABLE_MESSAGE + 5)
         await table.cog.show_game.callback(table.cog, call)
         self.assertFalse(call.followup.send.await_args.kwargs["ephemeral"])
+        self.assertEqual(table.game.table_message_id, TABLE_MESSAGE + 5)
+        table.cog.boards.shutdown()
 
     async def test_units_seen_answers_anyone_privately(self) -> None:
         table = self.table
@@ -458,8 +462,10 @@ class TnpRestartTests(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(tnp_core, "load_games", return_value=games), \
                 self.assertLogs("cogs.tnp.core", "ERROR") as logged:
             await cog.cog_load()
-        armed = {(type(call.args[0]), call.kwargs["message_id"]) for call in bot.add_view.call_args_list}
-        self.assertEqual(armed, {(LobbyView, 11), (TableView, 22)})
+        armed = {(type(call.args[0]), call.kwargs.get("message_id")) for call in bot.add_view.call_args_list}
+        # The table's buttons by custom id alone too, for **My board** under
+        # the turns' posts -- the game whose table was lost included.
+        self.assertEqual(armed, {(LobbyView, 11), (TableView, 22), (TableView, None)})
         said = "\n".join(logged.output)
         self.assertIn("broken", said)
         self.assertIn("/tnp resume", said)

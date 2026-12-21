@@ -15,13 +15,13 @@ from cogs.tnp_views.panel import (
     DEPLOYMENT, INFRASTRUCTURE, PANEL_TIMEOUT, TECHS, ConquerPanelView, HarvestPanelView, PanelState,
     PanelView, PlanPanelView, TacticPanelView, TradePanelView, empty_steps, panel_view,
 )
-from cogs.tnp_views.table import TableView
+from cogs.tnp_views.table import MyBoardView, TableView
 
 __all__ = [
     "BATTLE_VIEWS", "BattleHeld", "BattleView", "battle_view",
     "ConcedeConfirmView", "RematchView",
     "ConquerPanelView", "DEPLOYMENT", "ERROR_RECOVERY_ADVICE", "INFRASTRUCTURE", "empty_steps", "HarvestPanelView", "LobbyView", "PANEL_TIMEOUT",
-    "PanelState", "PanelView", "PlanPanelView", "SafeView", "TECHS", "TableView", "TacticPanelView",
+    "MyBoardView", "PanelState", "PanelView", "PlanPanelView", "SafeView", "TECHS", "TableView", "TacticPanelView",
     "TradePanelView",
     "panel_view", "send_ephemeral",
 ]
