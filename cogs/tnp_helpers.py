@@ -12,16 +12,25 @@ channel"). Nothing here decides a rule.
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import TYPE_CHECKING, Optional
 
 from botkit.channels import CHANNEL_NAME_MAX_LENGTH, get_or_create_category, slugify_channel_part
+from discord_emoji_cache import ensure_cached_emojis
 from tnp import tokens
 from tnp.game import SEAT_NAMES
 
 if TYPE_CHECKING:
     from tnp.catalog import Catalog
     from tnp.game import TnpGame
+
+LOGGER = logging.getLogger(__name__)
+
+#: A pool's amounts as emoji: the application emoji each kind asks for,
+#: uploaded to fool-bot's application by hand from tnp/images/emoji/
+#: (`scripts/render_tnp_emoji.py`), and what stands in until it is.
+RESOURCE_EMOJI = {"material": ("tnp_material", "\N{NUT AND BOLT}"), "gold": ("tnp_gold", "\N{COIN}")}
 
 #: What every command and click says while the data has not loaded.
 UNAVAILABLE = "TNP isn't available right now: its data didn't load. The bot's log says why."
@@ -79,17 +88,37 @@ class TnpTokens:
     The model's tokens as words on Discord, rendered once at the cog's
     door: a seat by its colour and its player, a unit, a facility or an
     upgrade by its name, a territory as "area 8" and a base by its name
-    -- `tnp.tokens.plain`'s words, the seat's player added. No emoji
-    yet: none is uploaded for TNP.
+    -- `tnp.tokens.plain`'s words, the seat's player added -- and a
+    pool's amount by its emoji and its number (`RESOURCE_EMOJI`).
     """
 
     def __init__(self, catalog: "Optional[Catalog]") -> None:
         self.catalog = catalog
+        self.emojis: dict[str, str] = {}
+        self.checked_at: Optional[float] = None
+
+    async def refresh(self, bot) -> None:
+        """The uploaded emoji, asked for again while one is missing, at
+        most once a cooldown. Never raises: a stand-in is drawn."""
+
+        async def fetch() -> dict[str, str]:
+            names = {name for name, _ in RESOURCE_EMOJI.values()}
+            try:
+                return {one.name: str(one) for one in await bot.fetch_application_emojis() if one.name in names}
+            except Exception as error:
+                LOGGER.warning("Could not load TNP's emoji: %s", error)
+                return self.emojis
+
+        self.emojis, self.checked_at = await ensure_cached_emojis(
+            self.emojis, self.checked_at, len(RESOURCE_EMOJI), fetch)
 
     def render(self, text: str, game: "Optional[TnpGame]" = None) -> str:
         def resolve(kind: str, arguments: tuple[str, ...]) -> Optional[str]:
             if kind == "seat":
                 return seat_label(game, arguments[0])
+            if kind in RESOURCE_EMOJI:
+                name, stand_in = RESOURCE_EMOJI[kind]
+                return f"{self.emojis.get(name, stand_in)} {arguments[0]}"
             if self.catalog is None:
                 return None
             return tokens.words(kind, arguments, self.catalog)

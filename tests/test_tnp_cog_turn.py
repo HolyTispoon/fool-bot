@@ -215,7 +215,8 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         # nothing is paid until both seats lock in.
         self.assertEqual(call.text(), (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool after your plan: 3 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Current pool: \N{NUT AND BOLT} 3 · \N{COIN} 0\n"
+            "Currently producing: 2 Workers"
         ))
         self.assertEqual(self.turn.match().seat("blue").pool["materials"], 5)
 
@@ -231,7 +232,8 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         # board shows the plan, and how deployment works under it.
         self.assertEqual(call.text(), (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool after your plan: 3 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Current pool: \N{NUT AND BOLT} 3 · \N{COIN} 0\n"
+            "Currently producing: 2 Workers"
         ))
         # Every change was answered by the panel redrawn in place, its
         # picture with it -- in Deployment, the seat's attack board: the
@@ -324,7 +326,7 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("You have locked in your production and deployment choices.", call.text())
         # The locked panel still says what the plan builds and costs.
         self.assertIn("Your plan:", call.text())
-        self.assertIn("- Build: ", call.text())
+        self.assertIn("Currently producing: 2 Workers\n", call.text())
         self.assertIn("- It costs ", call.text())
         self.assertIsNone(view)
         self.assertNotIn("Worker", turn.public())

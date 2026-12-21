@@ -922,11 +922,21 @@ row a kind and **Take**.
   `PanelState.drawn`); a click that changes none of these, a unit picked,
   edits the words alone. The player board's pool is the pool less what
   the plan's Infrastructure costs, so it goes down as the plan grows,
-  and the panel's words say the same -- "Pool after your plan" -- both
+  and the panel's words say the same, always as "Current pool" and in
+  materials and gold alone, the two a plan spends (the author,
+  2026-12-21: never "Pool after your plan"), both
   read off `tnp.turn.pool_after_plan`, the one reading, at the seat's
   discounted unit costs as `reveal` pays them. Nothing is paid before
   both seats lock in (TNP 5.2); a panel with no plan, or after March
-  begins, says the pool as it stands. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
+  begins, says the pool as it stands. Under it is what the seat is
+  producing, briefly -- "Currently producing: 2 Workers, Factory
+  Upgrade" -- off `tnp.turn.in_production`, the reading the board's
+  squares share, and no line where nothing is placed. **The amounts are
+  emoji**, `{material:3}` and `{gold:0}` drawn by `TnpTokens` as
+  `tnp_material` and `tnp_gold`: the board's own marks, drawn by
+  `scripts/render_tnp_emoji.py` into `tnp/images/emoji/` and uploaded by
+  hand to fool-bot's application; until then a nut and bolt and a coin
+  stand in. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
   Codex's), and is not persistent: after that, or a restart, **My
   board** opens a fresh one over what is saved. Nothing is lost by it.
 - **Only the seat's player may click it** -- both seats', in a test game.

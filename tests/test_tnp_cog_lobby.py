@@ -353,7 +353,7 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
             boards[seat] = sent.args[0]
         self.assertEqual(boards["blue"], (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Current pool: \N{NUT AND BOLT} 5 · \N{COIN} 0"
         ))
         self.assertIn("your board, **Green**.", boards["green"])
         self.assertNotIn("Alice", boards["green"])

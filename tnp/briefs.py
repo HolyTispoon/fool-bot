@@ -212,19 +212,14 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
     its saved plan holds and the pool less what that costs, after it what
     was paid for -- with the units it has and those available to deploy.
     """
-    from tnp.components import PLAN
-    from tnp.turn import owned, pool_after_plan
+    from tnp.turn import in_production, owned, pool_after_plan
 
     state = match.seat(seat)
-    queued_units = dict(state.queued_units)
-    queued = set(state.queued)
+    queued_units, queued, _ = in_production(match, seat)
     # What the plan's Infrastructure would leave: the pool the board
     # shows goes down as the plan is changed (the author, 2026-11-06).
     after = pool_after_plan(engine, match, seat)
     pool = {key: int(after.get(key, 0)) for key in POOL}
-    if match.phase == PLAN and state.plan:
-        queued_units = dict(state.plan.get("build", {}))
-        queued = set(state.plan.get("structures", []))
     # What is placed is shown on its facility, never counted as had.
     placed = state.queued_units
     have = {slug: count - int(placed.get(slug, 0)) for slug, count in owned(match, seat).items()}
