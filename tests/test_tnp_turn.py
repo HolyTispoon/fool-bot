@@ -158,6 +158,20 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(board_brief(engine, match, "blue").queued_units, {"worker": 4})
         self.assertEqual(board_brief(engine, match, "green").queued_units, {})
 
+    def test_the_board_counts_what_a_seat_has_and_what_is_available(self) -> None:
+        """TNP 2.3: a unit in a spot is had and not available, and one
+        placed this turn is on its facility and neither."""
+        engine, game, match = opening()
+        hold(match, "blue", "14")
+        state = match.seat("blue")
+        state.available["worker"] -= 1
+        match.pile("14", "blue").add({"worker": 1})
+        state.queued_units = {"worker": 2}
+        brief = board_brief(engine, match, "blue")
+        self.assertEqual(brief.have, {"worker": 3, "mercenary": 3})
+        self.assertEqual(brief.available, {"worker": 2, "mercenary": 3})
+        self.assertEqual(brief.queued_units, {"worker": 2})
+
 
 class DeploymentBriefTests(unittest.TestCase):
     """The seat's own attack board, and both deployment boards as

@@ -543,22 +543,47 @@ panel's options both ask. A base card's hits may destroy it like any
 upgrade (TNP 6.9, the author, 2026-11-06), and since it is no
 facility's it never holds a facility standing (`battle.destroyable`).
 
-**The board** follows the canvas the author saw (the Human base board):
-the seat's colour as the header with the available pool beside it,
-which is open information (TNP 2.2); the four facilities as columns,
-each with its current production cap (the upgraded one once its
-infrastructure upgrade is built), what it is producing, and whether it
-is built, being built or what it costs; its units, then each unit
-upgrade with the units it unlocks; and its infrastructure upgrade in a
-dashed box with the sheet's own text. Under the columns, a row for each
-base upgrade with its chip. A unit card carries board v4's
-type colour (infantry green, armored red, air blue), its cost, its three
-ratings as `Rating.shown` -- 3+, 6+, 12, X -- over the rating's name,
-initiative, traits as `formatting.TRAIT_NAMES` spells them, and supply
-left. A unit its seat cannot build yet, its facility or upgrade not
-finished, is faded rather than hidden, as the printed board shows every
-unit. The footer is the d12's numbers, the limits and the conversion
-rates, normal and emergency, each read from `human_board.json`.
+**The board is laid out for Discord** (`render_board`; the author,
+2026-12-21, choosing "B, four bays" of four drafts on a canvas, and the labels from the
+author's comments there). Board
+v4's arrangement -- four columns, a card a unit, a footer of tables --
+stays the print-and-play board, which is `tnpkit/boards.py`'s own
+drawing; on Discord its words were too small and most of it was the
+same every turn. So:
+
+- **Four bays, two by two**, Barracks and Factory over Base Defenses and
+  Airport, each facility in the same place all game, a solid border once
+  built and a dashed one until then. A bay not built says what it costs,
+  or which facility it requires first.
+- **The production cap is boxes** beside the facility's name, after a
+  small "prod", filled as units are placed on it.
+- **A unit is a row**: how many the seat has on its type's colour
+  (infantry green, armored red, air blue), its name, its cost, and its
+  three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
+  under one heading a bay, "vs." over Inf, Arm and Air. **Every unit
+  shows all of it, whether or not its seat can build it** (the author,
+  2026-12-21), since what an upgrade or a facility would open is what
+  the plan weighs: one it cannot is named in grey, its square dashed in
+  its type's colour while the seat has none, and one waiting on its
+  upgrade alone carries the upgrade's chip under its traits.
+- **Its traits are the line under its name** (the author, 2026-12-21),
+  in the rules' own names, wrapped between traits and never inside one.
+  A trait every unit of a facility has is said once under the heading --
+  "Every unit: Base Defense".
+- **The Command and Control CPU is one pill** -- its name, what it does
+  and its cost, or Under construction, or Built (the author, 2026-12-21: a cost at
+  the board's far edge did not read as its own).
+- **The available units are counted at the foot** (the author,
+  2026-12-21): `SeatState.available`, the units at the base ready to
+  deploy (TNP 2.3), where the bays count every unit the seat has
+  wherever it is (`turn.owned`, less what is placed this turn).
+- **A structure bought this turn is "Under construction"** until
+  Production and Trade finishes it (TNP 5.2; the author, 2026-12-21, in
+  place of "Placed"), in amber. Its units' counters stay as they are.
+- **Left out**, because it never changes and is said where it is
+  needed: initiative and the full unit text (`/tnp unit`), the d12's
+  numbers, the advanced game's limits, supply left (the panel refuses
+  past it), and the conversion rates, which the trade panel words.
 
 **The battle** is the line as columns: the attacker's row above the
 middle line and the defender's below (the author, 2026-11-06), each
@@ -577,7 +602,8 @@ each seat's edge.
 renders: "a lot of the writing is too small", and an off-white is made
 white). Discord shows a picture at a third of its width or less until
 it is opened, so no word is drawn smaller than `render.SMALLEST`
-(16 pixels) on a picture 1,600 to 1,700 wide, and the map's marks --
+(16 pixels) on a picture 1,600 to 1,700 wide -- on the board, 2,200
+wide, none smaller than `BOARD_SMALL`, 44 -- and the map's marks --
 its numbers, tokens, Stranded tokens and pile discs -- are larger
 still: a resource token is a 56-pixel pill, one a row, since two side by
 side do not fit territories 4 and 5 at that size (the author,
@@ -589,10 +615,6 @@ held territory its seat's tint. No beige or cream is left.
 **No unit art** (the author, 2026-11-06, answering decision 6's open
 offer): the board and the battle name a unit and colour it by its type,
 and the Drive's unit pictures are not imported.
-
-**The board's footer keeps the advanced game's limits** (the author,
-2026-11-06) -- one building tech a facility, two tech facilities --
-marked as the advanced game's, because board v4 prints them.
 
 **Fonts** are D12 Ball's Roboto Slab, read by absolute path from
 `d12ball/fonts/` and never copied.
@@ -847,11 +869,10 @@ and deployment choices. The game awaits the other player." and the
 plan in words, from the saved plan with no prompt asked
 (`plan_summary_lines`, `Tnp.locked_plan_lines`) -- and **what a
 facility is producing is placed on it, as the table places a unit's
-counter on its structure**: in the facility's own column, "Placed here
-this turn", a stack of counters for each unit queued there -- the seat's
+counter on its structure**: in the facility's own bay, a stack of counters for each unit queued there -- the seat's
 colour round it, its type's stripe, the name on the top one, fanned with
-the count on it -- and under them each of its upgrades placed
-(`render._producing_band`, `_counter`, off `BoardBrief.queued_units` and
+the count on it -- and after them each of its upgrades placed
+(`render._placed_here`, `_counter`, off `BoardBrief.queued_units` and
 `queued`), in place of the "Producing n" chip. The chip and the cards'
 small "queued" marks did not say what was produced; a band under the
 header, then a band in each column, were tried first and the counters
