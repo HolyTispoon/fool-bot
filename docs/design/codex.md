@@ -1576,6 +1576,36 @@ a replay is for a game that is over, finished or abandoned.
   away, through the last click's token, so a public replay left in the
   channel shows no dead buttons.
 
+## The statistics
+
+`/codex stats` counts this server's finished games (`codex/stats.py`,
+`cogs/codex/stats.py`, `cogs/codex_views/stats.py`): `results`, who won
+each game and who went first, the newest first, or one player's with
+`player`; `standings`, everybody's wins and losses, with their duels
+split by who went first; `versus`, two players' duels against each
+other -- the score, by deck, and every game -- the asker's own unless
+`player` names another.
+
+- **Read off the records, and nothing new is saved**: the winner, the
+  first seat and the turn off the saved match, the players and their
+  teams off the record. So the games finished before the command are
+  counted, and a game `/codex admin reset_channels` dropped is not.
+  Nothing in the game reads any of it.
+- **P1 is who took the first turn, never seat 1**: who goes first is
+  drawn at the deal, so a player always in the first seat goes first
+  half the time. A free-for-all's places run on in turn order, and a
+  dragon's two sides are P1 and P2.
+- **A game against oneself is listed and never counted.** The splits by
+  P1 and P2, and `versus`, are the duels' alone; the overall record is
+  every game's, a dragon's team winning and losing together.
+- **A player is their Discord id**, under the name of their newest game,
+  so a rename is one row. Names are shown, never mentioned: no answer
+  pings.
+- **An answer is the asker's alone unless `public`**, and a long one is
+  paged with **◀ ▶**, each turn of the page the click's own response,
+  so nothing spends the channel's edit bucket. `StatsView` is no
+  `SafeView`, as `ReplayView` is not: it reads no match.
+
 ## The service and its file
 
 `gamesaves/codex/` is D12 Ball's two modules copied (decision 2):

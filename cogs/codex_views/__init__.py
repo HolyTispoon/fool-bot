@@ -2,7 +2,8 @@
 The Codex bot's `discord.ui.View` classes, one module per prompt a
 player can be shown: `base` (`SafeView`, which imports no sibling, so the
 package is a DAG), `lobby`, `turn_message`, `ending` (`ConcedeConfirmView`,
-`RematchView`), `replay` (`ReplayView`, `/codex replay`'s slideshow), and the panel's: `turn`
+`RematchView`), `replay` (`ReplayView`, `/codex replay`'s slideshow), `stats`
+(`StatsView`, `/codex stats`'s pages), and the panel's: `turn`
 (`TurnPanelView`, `UndoView`, `UndoConfirmView`), `patrol` (`PatrolView`) and `tech`
 (`TechChoiceView`, `TechSavedView`, `TechConfirmView`, `TechGateView`). Every name is re-exported here.
 """
@@ -31,6 +32,7 @@ from cogs.codex_views.patrol import (
     split_destination,
 )
 from cogs.codex_views.replay import FINAL_FILENAME, ReplaySlide, ReplayView, slide_text
+from cogs.codex_views.stats import StatsView, stats_pages
 from cogs.codex_views.tech import (
     TechChoiceView, TechConfirmView, TechGateView, TechSavedView, picks_listed,
 )
@@ -80,6 +82,8 @@ __all__ = [
     "ReplaySlide",
     "ReplayView",
     "slide_text",
+    "StatsView",
+    "stats_pages",
     "CodexBrowser",
     "ConcedeConfirmView",
     "ERROR_RECOVERY_ADVICE",

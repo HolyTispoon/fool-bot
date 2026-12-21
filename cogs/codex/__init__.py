@@ -12,7 +12,8 @@ reset_channels`), `presentation` (the board, the channel, the turn
 message, a hand),
 `slash_commands` (`/codex games`, `board`, `hand`, `resume`),
 `reference` (`/codex card`, `/codex rules`), `replay` (`/codex replay`, a
-finished game's turns as a slideshow) and `debug` (`/codex debug
+finished game's turns as a slideshow), `stats` (`/codex stats results`,
+`standings` and `versus`, the finished games counted) and `debug` (`/codex debug
 patrol`, `damage` and `rune`, a player's or helper's corrections by
 hand). Nothing in it decides a
 rule: it asks `codex/` and renders the answer.
@@ -28,6 +29,7 @@ from cogs.codex.presentation import PresentationMixin
 from cogs.codex.reference import ReferenceMixin
 from cogs.codex.replay import ReplayMixin
 from cogs.codex.slash_commands import SlashCommandsMixin
+from cogs.codex.stats import StatsMixin
 from cogs.codex.turns import TurnsMixin
 
 
@@ -40,6 +42,7 @@ class Codex(
     SlashCommandsMixin,
     ReferenceMixin,
     ReplayMixin,
+    StatsMixin,
     DebugMixin,
     commands.GroupCog,
     group_name="codex",
