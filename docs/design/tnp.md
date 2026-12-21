@@ -783,6 +783,13 @@ hidden, and what is hidden is ephemeral, to its seat's player alone.**
   of it is read off `PendingPrompt.options`; the cog computes none of
   it. A watcher is told the boards are the players'. Step 6 put the
   controls on the panel (below).
+- **A board is public at one moment, Production** (TNP 5.9; the author,
+  2026-12-21: "at that point the information is public. The screens go
+  down again for" the next round). `production_boards` is the one
+  reading of it: both seats' briefs while the match is in Trade and no
+  trade is saved, `()` at any other time, so no other post can carry
+  one. In the advanced game its pool is materials and gold, since the
+  minerals are the hand's cards (TNP 8.1), and the board draws no tech.
 - **Where it was checked**: the table's text is `table_lines`, which
   reads `locked` and the asked seats and no plan
   (`test_nothing_of_a_plan_reaches_the_channel` saves a plan and reads
@@ -1039,6 +1046,16 @@ taken the revealed piles off it.
   and nothing of the units. The
   public boards are drawn in March alone; before it nothing of a
   deployment is public, not even which spots are filled.
+- **Both seats' player boards go up after Production**, a message each
+  ("Blue's base after Production."; the author, 2026-12-21), one
+  picture a message like March's. The run stops at `PRODUCE` (`STOPS`)
+  and the briefs are kept there (`Picture.boards`), because where no
+  seat has a token to trade the same call goes on through Cleanup into
+  the next turn. They follow the message with March's end and
+  Production, which keeps the ask and its ping, and come before the
+  post that opens the next turn. **Available units** there are the ones
+  at the base (TNP 2.3): units still in a spot come home at Cleanup, and
+  the bays count them.
 - **A battle met in March** posts its opening lines on its spot's
   message, and the battle its own message after it (below).
 
@@ -1046,13 +1063,13 @@ taken the revealed piles off it.
 measured by `test_a_whole_turn_from_infrastructure_to_cleanup` over
 `tests/codex_cog_fakes.py`'s channel, from the first plan click to turn
 2, for a turn with two neutral conquests -- one asking which unit is
-revealed -- a harvest each and both seats trading: **thirteen**, nine
+revealed -- a harvest each and both seats trading: **fifteen**, eleven
 sends and four table edits. Blue's lock-in: one edit (the text). Green's:
 the reveal and area 14's attack, with its picture, a send, the
 deployment boards a send, and the table, an edit. Blue's conquest: area
 14's rest, area 15's and area 13's, each a send with its picture, the
 deployment boards after A and after B a send each, March's end and
-Production a send, and the table an edit. Blue's
+Production a send, each seat's board a send, and the table an edit. Blue's
 trade: one edit. Green's: the trades, Cleanup and turn 2 a send, which is
 the new table. Every plan click, every panel and every **My board**
 is an interaction's own route and spends none of it. With the gate's

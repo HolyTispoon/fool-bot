@@ -34,8 +34,10 @@ LOGGER = logging.getLogger(__name__)
 #: March attack, so each attack spot's lines are posted with the map as
 #: that spot left it (docs/design/tnp.md, "The turn on Discord"), and
 #: after each battle round's end, so a round is its own record with the
-#: battle as the round left it ("Battles on Discord").
-STOPS = frozenset({FollowOnStep.MARCH, FollowOnStep.END_ROUND})
+#: battle as the round left it ("Battles on Discord"); and at Production,
+#: whose boards are public there alone and are kept before a trade or the
+#: next turn moves them.
+STOPS = frozenset({FollowOnStep.MARCH, FollowOnStep.END_ROUND, FollowOnStep.PRODUCE})
 
 #: The steps whose lines are their own group (`Batching.own_message`):
 #: a battle's outcome put on the map, which closes the battle's last

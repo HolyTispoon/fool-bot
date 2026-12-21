@@ -435,7 +435,11 @@ One phase (the author, 2026-11-05), both seats at once:
   units join the seat's available units, ready to deploy next turn, and
   the facilities and upgrades are built. Units queued at a facility a
   base card destroyed this turn (6.9) are not produced, and what was
-  paid for them is lost (the author, 2026-11-06).
+  paid for them is lost (the author, 2026-11-06). **Both seats' player
+  boards are then open information**, their available units included,
+  until the next turn's Infrastructure, when the screens go back up
+  (the author, 2026-12-21). The advanced game's hand and tech
+  facilities stay behind the screen (8.1, 8.4).
 - **Trade.** A seat may trade the minerals and gems in its pool for
   materials or gold at the board's conversion rates (the Vassal
   module, the author, 2026-11-05):
@@ -1009,3 +1013,6 @@ One line per change, dated, with where it came from.
   upgrades -- is open information, beside the pool; what Infrastructure
   places is hidden until Production and Trade, and tech facilities stay
   behind the screen -- 2.4. (The author, in chat, on PR #745.)
+- 2026-12-21: Once Production has finished what was placed, both seats'
+  player boards, their available units included, are open information
+  until the next Infrastructure -- 5.9. (The author, in chat.)

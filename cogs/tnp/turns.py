@@ -14,7 +14,8 @@ seat's panel, the answers it sends, and what a turn puts in the channel.
 - **What a turn posts** is the model's lines, one message an attack in
   March -- A's, then B's -- each with its one picture, both deployment
   boards on a message after each spot's attacks, and one for what
-  follows; a lone lock-in posts nothing, the table
+  follows, with both seats' player boards after Production, a message
+  each; a lone lock-in posts nothing, the table
   saying it. A battle met in March is fought on its own message
   (`cogs/tnp/battles.py`), and a round's record is posted as it ends.
 
@@ -39,7 +40,7 @@ from cogs.tnp_views import (
 )
 from cogs.tnp_helpers import seat_word
 from tnp import tokens
-from tnp.briefs import board_brief, deployment_brief, map_brief, spots_brief
+from tnp.briefs import board_brief, deployment_brief, map_brief, production_boards, spots_brief
 from tnp.catalog import Cost
 from tnp.formatting import (
     battle_heading, board_caption, card_trade_lines, cards_lines, cost_text, map_caption,
@@ -92,6 +93,9 @@ class Post:
     #: Both deployment boards as a March spot left them, on a "spots"
     #: post of their own, or `None`.
     spots: Any = None
+    #: A seat's player board as Production left it, on a "board" post of
+    #: its own, or `None`.
+    board: Any = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +143,11 @@ class TurnMixin:
         if match is None or match.phase != "march":
             return None
         return spots_brief(self.engine, match, map_caption(match))
+
+    def production_boards(self, match) -> tuple:
+        """Both seats' player boards where a run stops at Production,
+        public there (TNP 5.9); none at any other stop."""
+        return () if match is None else production_boards(self.engine, match, board_caption(match))
 
     async def spots_file(self, brief) -> discord.File:
         png = await asyncio.to_thread(render_spots, self.catalog, brief)
@@ -227,9 +236,11 @@ class TurnMixin:
         return view.spot_label(pile) if pile else None
 
     async def board_file(self, match, seat: str) -> discord.File:
-        brief = board_brief(self.engine, match, seat, board_caption(match))
+        return await self.board_brief_file(board_brief(self.engine, match, seat, board_caption(match)))
+
+    async def board_brief_file(self, brief) -> discord.File:
         png = await asyncio.to_thread(render_board, self.catalog, brief)
-        return discord.File(io.BytesIO(png), filename=BOARD_FILENAME.format(seat=seat))
+        return discord.File(io.BytesIO(png), filename=BOARD_FILENAME.format(seat=brief.seat))
 
     def panel_text(self, game: TnpGame, match, seat: str, prompt: Optional[PendingPrompt],
                    state: PanelState = PanelState()) -> str:
@@ -373,6 +384,9 @@ class TurnMixin:
           the record, and what it said in it, with the battle as the round
           left it -- the battle's outcome on the map (`SETTLE_BATTLE`'s
           own group) joined to its last round;
+        - **both seats' player boards as Production left them**, a message
+          each after its lines (the author, 2026-12-21): the one moment a
+          board is public (`production_boards`);
         - everything else -- March's end, Production, the trades, Cleanup
           -- one message after them, which where it opens the next turn
           carries the map and becomes the table (`open_table`);
@@ -414,6 +428,10 @@ class TurnMixin:
                             area=group.area)
                 posts.append(last)
             last.lines += lines
+            if group.step is FollowOnStep.PRODUCE and picture is not None:
+                posts += [Post("board", [BOARD_POST_CAPTION.format(seat=tokens.seat(board.seat))], board=board)
+                          for board in picture.boards]
+                continue
             if group.part is not None and picture is not None and picture.spots is not None:
                 # Both deployment boards as the spot left them, on a
                 # message of their own after the spot's attacks.
@@ -558,9 +576,9 @@ class TurnMixin:
         table_opened = False
         closing: list[str] = []
         # The ping goes on the last post with words of the turn's: a
-        # spot's deployment boards may follow it.
+        # spot's deployment boards, or Production's boards, may follow it.
         asking = next((index for index in range(len(posts) - 1, -1, -1)
-                       if posts[index].kind != "spots"), None)
+                       if posts[index].kind not in ("spots", "board")), None)
         if asking is not None and not new_battle:
             closing = self.closing_lines(game, result)
             if closing:
@@ -581,6 +599,8 @@ class TurnMixin:
             after = []
             if post.spots is not None:
                 after = [await self.spots_file(post.spots)]
+            if post.board is not None:
+                after = [await self.board_brief_file(post.board)]
             await self.post(channel, game, text, list(post.pictures.values()),
                             pinged if index == asking else (), files=files, after=after,
                             view=view if index == asking else None)
@@ -611,7 +631,7 @@ class TurnMixin:
                    after=(), view=None) -> None:
         """One message, with its attacks' pictures where it has any,
         `files` drawn already (a round's battle) before them and `after`
-        (both deployment boards) after them -- and where the text is
+        (both deployment boards, a player board) after them -- and where the text is
         longer than Discord takes, the rest in the messages after it, the
         pictures and `view`'s buttons on the last. `pinged` are the users
         its mentions may ping; every other mention is inert."""
@@ -640,6 +660,10 @@ class TurnMixin:
 
 #: The words over both deployment boards, posted after a spot's attacks.
 SPOTS_CAPTION = "Both deployment boards in attack {part}."
+
+
+#: The words over a seat's player board, posted after Production.
+BOARD_POST_CAPTION = "{seat}'s base after Production."
 
 
 def with_spots(posts: list, spots: dict) -> list:

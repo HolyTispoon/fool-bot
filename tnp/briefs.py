@@ -13,7 +13,9 @@ it is handed and decides nothing:
   reveals that pile (TNP 5.3, the author's answer to question 12).
 - `BoardBrief` is one seat's own player board, its queue included,
   which is that seat's alone until Production and Trade (TNP 5.2): the
-  frontend shows it to that seat and nobody else.
+  frontend shows it to that seat and nobody else. **Production's boards
+  are the exception** (`production_boards`): both seats', to everybody,
+  once everything placed is finished (TNP 5.9).
 
 The battle needs no brief: it is a saved state of its own
 (`tnp.battle.BattleState`), already one picture's worth, and public.
@@ -236,6 +238,29 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
         available={slug: int(count) for slug, count in state.available.items() if count},
         caption=caption,
     )
+
+
+def production_boards(engine: "RulesEngine", match: "MatchState",
+                      caption: str = "") -> tuple[BoardBrief, ...]:
+    """
+    **Both seats' boards as Production leaves them, for everybody** (TNP
+    5.9; the author, 2026-12-21): what is built, the units each seat has
+    and those available. Only while the match is in Trade, before a seat
+    has saved one -- the queues are finished and no plan is on the match
+    -- and `()` at any other moment, when a board is its seat's alone.
+    In the advanced game the minerals are the hand's cards (TNP 8.1), so
+    the pool is materials and gold, as `seat_infos` has it.
+    """
+    from dataclasses import replace
+
+    from tnp.battle import SEATS
+    from tnp.components import TRADE
+
+    if match.phase != TRADE or any(match.seat(seat).plan for seat in SEATS):
+        return ()
+    keys = ("materials", "gold") if match.advanced else POOL
+    boards = (board_brief(engine, match, seat, caption) for seat in SEATS)
+    return tuple(replace(one, pool={key: one.pool[key] for key in keys}) for one in boards)
 
 
 # -- Deployment (TNP 2.5, 5.3) ---------------------------------------------------------
