@@ -955,5 +955,24 @@ class StorageTests(unittest.TestCase):
 
 
 
+
+class TnpPanelWordsTests(unittest.TestCase):
+    def test_what_is_in_production_and_the_pool(self) -> None:
+        from tnp import tokens
+        from tnp.formatting import pool_line, producing_line
+
+        catalog = RulesEngine(rng=random.Random(1)).catalog
+        line = producing_line({"worker": 2, "tank": 1, "mercenary": 3}, ["factory_upgrade"], {})
+        self.assertEqual(
+            tokens.plain(line, catalog),
+            "Currently producing: 2 Workers, 1 Tank, 3 Mercenaries, Factory Upgrade",
+        )
+        self.assertIsNone(producing_line({}, [], {}))
+        self.assertEqual(
+            tokens.plain(pool_line({"materials": 1, "gold": 2, "gems": 4}), catalog),
+            "Current pool: 1 material · 2 gold",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

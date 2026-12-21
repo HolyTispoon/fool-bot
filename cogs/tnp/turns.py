@@ -44,13 +44,13 @@ from tnp.briefs import board_brief, deployment_brief, map_brief, production_boar
 from tnp.catalog import Cost
 from tnp.formatting import (
     battle_heading, board_caption, card_trade_lines, cards_lines, cost_text, map_caption,
-    phase_heading, plan_summary_lines, pool_text, token_text, trade_lines,
+    phase_heading, plan_summary_lines, pool_line, producing_line, token_text, trade_lines,
 )
 from tnp.flow.result import FollowOnStep
 from tnp.game import GameStatus, RuleRefusal, TnpGame
 from tnp.prompts import SIMULTANEOUS, Action, PendingPrompt, PromptKind, prompt_for
 from tnp.components import PLAN
-from tnp.turn import attack_spots, normal_plan, plan_cost, pool_after_plan
+from tnp.turn import attack_spots, in_production, normal_plan, plan_cost, pool_after_plan
 from tnp.render import render_attack, render_board, render_deployment, render_map, render_spots
 
 LOGGER = logging.getLogger(__name__)
@@ -189,6 +189,7 @@ class TurnMixin:
         """
         if not interaction.response.is_done():
             await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.tokens.refresh(self.bot)
         match = self.service.load(game)
         for seat in seats:
             prompt = prompt_for(self.engine, game, match, seat)
@@ -246,7 +247,8 @@ class TurnMixin:
                    state: PanelState = PanelState()) -> str:
         """
         A seat's panel in words: a refusal first where the last click
-        was refused, whose board it is, its pool, and what it is asked
+        was refused, whose board it is, its pool, what it is producing,
+        and what it is asked
         -- the prompt's ask and its options in words, a trade's as saved
         so far; a plan's panel only its hand in the advanced game, its
         picture and buttons saying the rest. **That seat's alone**: it reads the
@@ -261,8 +263,12 @@ class TurnMixin:
                          + " Once you lock in, the plan cannot be changed this turn.")
         lines += [
             f"{phase_heading(match)} -- your board, **{seat_word(seat)}**.",
-            self.pool_line(match, seat),
+            # The pool less what the plan costs, as the board shows it.
+            self.render_text(pool_line(pool_after_plan(self.engine, match, seat)), game),
         ]
+        producing = producing_line(*in_production(match, seat))
+        if producing:
+            lines.append(self.render_text(producing, game))
         if prompt is None:
             if match.seat(seat).locked:
                 lines.append("You have locked in your production and deployment choices. The game awaits the other player.")
@@ -273,7 +279,7 @@ class TurnMixin:
                 lines.append("Nothing is asked of you now.")
             return "\n".join(lines)
         if prompt.kind is PromptKind.PLAN:
-            # The heading and the pool: the picture shows the plan and
+            # The heading, the pool and the production: the picture shows the plan and
             # the buttons what may be built, placed and deployed, and
             # the attack board how deployment works. The advanced game's
             # hand is said, since no picture shows it.
@@ -297,27 +303,16 @@ class TurnMixin:
         lines += [self.render_text(line, game) for line in said]
         return fit("\n".join(lines))
 
-    def pool_line(self, match, seat: str) -> str:
-        """The panel's pool: while a plan is being made, the pool less what
-        it costs, as the board shows it -- nothing is paid until both seats
-        lock in (TNP 5.2) -- and otherwise the pool as it stands."""
-        pool = match.seat(seat).pool
-        after = pool_after_plan(self.engine, match, seat)
-        if all(int(after.get(key, 0)) == int(pool.get(key, 0)) for key in after):
-            return f"Pool: {pool_text(pool)}."
-        return f"Pool after your plan: {pool_text(after)}."
-
     def locked_plan_lines(self, match, seat: str) -> list[str]:
-        """A locked seat's plan in words -- what it builds and places,
-        each attack and defense, and the cost against the pool (TNP 5.2,
-        5.3) -- since no picture is put up beside a locked panel."""
+        """A locked seat's plan in words -- each attack and defense, and
+        what its Infrastructure costs (TNP 5.2, 5.3) -- since no picture is put up beside a locked panel."""
         state = match.seat(seat)
         if match.phase != PLAN or not state.plan:
             return []
         plan = normal_plan(state.plan)
         cost = plan_cost(self.engine, plan, state)
         return plan_summary_lines(state.plan, attack_spots(match, seat),
-                                  {"materials": cost.materials, "gold": cost.gold}, state.pool)
+                                  {"materials": cost.materials, "gold": cost.gold})
 
     async def answer_panel(self, interaction: discord.Interaction, view, action: Optional[Action],
                            state: PanelState) -> None:

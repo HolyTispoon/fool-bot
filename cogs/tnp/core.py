@@ -93,6 +93,7 @@ class CoreMixin:
             LOGGER.exception("The TNP games file could not be read; TNP starts with no games.")
             self.games = {}
         self.restore_saved_views()
+        await self.tokens.refresh(self.bot)
 
     # -- The service --------------------------------------------------------
 

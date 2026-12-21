@@ -418,6 +418,23 @@ def pool_after_plan(engine: "RulesEngine", match: MatchState, seat: str) -> dict
     return pool
 
 
+def in_production(match: MatchState, seat: str) -> tuple[dict[str, int], tuple[str, ...], dict]:
+    """
+    What a seat's Infrastructure has placed this turn -- its units, its
+    facilities and upgrades, and the cards put into play -- off its saved
+    plan while that is still a plan, after it what was paid for, until
+    Production and Trade finishes it (TNP 5.2, 5.9): the one reading the
+    panel's words and the board both show. **The seat's own alone.**
+    """
+    from tnp.components import PLAN
+
+    state = match.seat(seat)
+    if match.phase == PLAN and state.plan:
+        plan = state.plan
+        return dict(plan.get("build") or {}), tuple(plan.get("structures") or ()), dict(plan.get("techs") or {})
+    return dict(state.queued_units), tuple(state.queued), dict(state.queued_techs)
+
+
 def stranded_areas(match: MatchState, seat: str) -> tuple[str, ...]:
     """The territories where a seat's stranded units stand (TNP 5.7), in
     number order: each keeps one of the three defense spots (TNP 2.5)."""

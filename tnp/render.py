@@ -1079,12 +1079,8 @@ BAY_LINE = 50
 BAY_CHIP = 64
 #: A rating's cell and the space between two.
 BAY_CELL, BAY_CELL_GAP = 94, 6
-#: The square with how many of a unit the seat has.
+#: The square with a number of a unit: in production, or available.
 BAY_COUNT = 68
-#: A placed unit's counter, and how far each one under the top of a
-#: stack shows past it.
-COUNTER_H, COUNTER_FAN = 92, 18
-PLACED_ROW = 122
 
 
 def render_board(catalog: Catalog, brief: BoardBrief) -> bytes:
@@ -1198,8 +1194,6 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
                   font=small, fill=SOFT_INK, anchor="lm")
         y += BAY_LINE
 
-    if built:
-        y = _placed_here(draw, catalog, brief, slug, left, y, right)
     for one in facility.units:
         unit = catalog.units[one]
         waits = built and unit.upgrade is not None and unit.upgrade not in brief.built
@@ -1229,12 +1223,12 @@ def _cell_left(right: float, index: int) -> float:
 def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool, waits: bool,
               shared: Sequence[str], left: float, y: float, right: float) -> float:
     """
-    A unit's row: how many the seat has, its name over its own traits,
-    its cost and its three ratings (TNP 4.1); the y under it. **Every unit
-    has all of it, whether or not the seat can build it** (the author,
-    2026-12-21): one it cannot is named in grey, and beside a dashed
-    square where the seat has none. One that `waits` on its upgrade alone
-    has the upgrade's chip under its traits.
+    A unit's row: how many are in production this turn, its name over its
+    own traits, its cost and its three ratings (TNP 4.1); the y under it.
+    **Every unit has all of it, whether or not the seat can build it**
+    (the author, 2026-12-21): one it cannot is named in grey, its
+    square dashed. One that
+    `waits` on its upgrade alone has the upgrade's chip under its traits.
     """
     small = font(BOARD_SMALL, bold=False)
     name_x, cells = left + BAY_COUNT + 16, _cell_left(right, 0)
@@ -1249,12 +1243,8 @@ def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool
             lines.append(words)
     height = BAY_ROW + BAY_LINE * len(lines) - (12 if lines else 0)
     middle = y + BAY_ROW / 2
-    face, have = font(BOARD_SMALL), int(brief.have.get(unit.slug, 0))
-    if ready or have:
-        _count_square(draw, unit, have, left, middle)
-    else:
-        _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2),
-                    TYPE_COLOURS[unit.type][0], width=5)
+    face = font(BOARD_SMALL)
+    _production_square(draw, unit, int(brief.queued_units.get(unit.slug, 0)), left, middle, ready)
     draw.text((name_x, middle), unit.name, font=face, fill=INK if ready else MUTED, anchor="lm")
     _cost_run(draw, unit.cost, cells - 16, middle)
     for index, words in enumerate(lines):
@@ -1274,6 +1264,21 @@ def _unit_row(draw, catalog: Catalog, brief: BoardBrief, unit: Unit, ready: bool
                                fill=RATING_FILLS[rating])
         draw.text((cell_x + BAY_CELL / 2, y + 6 + cell_h / 2), rating.shown, font=font(52), fill=INK, anchor="mm")
     return y + height
+
+
+def _production_square(draw, unit: Unit, count: int, left: float, middle: float, ready: bool) -> None:
+    """The units of a kind placed this turn, not finished until Production
+    and Trade (TNP 5.2): "+2" in an outlined square, empty for none --
+    never the filled square, which counts the units available. Its line
+    is full where the seat can build the unit now, else dashed."""
+    colour, ink = TYPE_COLOURS[unit.type]
+    box = (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2)
+    if ready:
+        draw.rounded_rectangle(box, radius=12, outline=colour, width=5)
+    else:
+        _dashed_box(draw, box, colour, width=5)
+    if count:
+        draw.text((left + BAY_COUNT / 2, middle), f"+{count}", font=font(BOARD_SMALL), fill=ink, anchor="mm")
 
 
 def _count_square(draw, unit: Unit, count: int, left: float, middle: float) -> None:
@@ -1333,62 +1338,6 @@ def _upgrade_chip(draw, catalog: Catalog, brief: BoardBrief, slug: str, right: f
         _state_chip(draw, UNDER_CONSTRUCTION, right, middle, placed=True, height=height)
     else:
         _state_chip(draw, words, right, middle, cost=catalog.upgrades[slug].cost, height=height)
-
-
-def _counter_width(catalog: Catalog, slug: str, count: int) -> float:
-    return 28 + COUNTER_FAN * (count - 1) + font(BOARD_SMALL).getlength(catalog.name(slug)) + 60
-
-
-def _counter(draw, catalog: Catalog, seat: str, slug: str, count: int, x: float, y: float) -> None:
-    """A stack of one unit's counters, fanned, as the table places them on
-    the facility: the seat's colour round each, the unit's type across the
-    top, its name on the top one and how many there are on its corner."""
-    colours = SEAT_COLOURS[seat]
-    width = _counter_width(catalog, slug, count) - 28 - COUNTER_FAN * (count - 1)
-    top = y + 16
-    for index in range(count):
-        left = x + COUNTER_FAN * index
-        box = (left, top, left + width, top + COUNTER_H)
-        draw.rounded_rectangle(box, radius=16, fill=WHITE)
-        draw.rounded_rectangle((left, top, left + width, top + 36), radius=16,
-                               fill=TYPE_COLOURS[catalog.units[slug].type][0])
-        draw.rectangle((left + 4, top + 20, left + width - 4, top + 38), fill=WHITE)
-        draw.rounded_rectangle(box, radius=16, outline=colours["strong"], width=6)
-    left = x + COUNTER_FAN * (count - 1)
-    draw.text((left + 28, top + 56), catalog.name(slug), font=font(BOARD_SMALL), fill=colours["ink"], anchor="lm")
-    centre = left + width - 4
-    draw.ellipse((centre - 32, y, centre + 32, y + 64), fill=colours["strong"])
-    draw.text((centre, y + 32), str(count), font=font(BOARD_SMALL), fill=WHITE, anchor="mm")
-
-
-def _placed_here(draw, catalog: Catalog, brief: BoardBrief, slug: str, left: float, y: float,
-                 right: float) -> float:
-    """
-    What the seat placed on one facility this turn, **on it as on the
-    table** (TNP 5.2): a stack of counters for each unit queued there and
-    each of its upgrades placed, wrapped to the bay; the y under them.
-    """
-    facility = catalog.facilities[slug]
-    stacks = [(unit, int(brief.queued_units[unit])) for unit in facility.units if brief.queued_units.get(unit)]
-    upgrades = [one for one in (*facility.unit_upgrades, facility.infrastructure_upgrade) if one in brief.queued]
-    face = font(BOARD_SMALL)
-    things = [(unit, count, _counter_width(catalog, unit, count)) for unit, count in stacks]
-    things += [(one, 0, face.getlength("+ " + catalog.name(one))) for one in upgrades]
-    if not things:
-        return y
-    # Upgrades alone need no room for a counter.
-    row, words_at = (PLACED_ROW, 66) if stacks else (60, 24)
-    x = left
-    for one, count, width in things:
-        if x > left and x + width > right:
-            x, y = left, y + row
-        if count:
-            _counter(draw, catalog, brief.seat, one, count, x, y)
-        else:
-            draw.text((x, y + words_at), "+ " + catalog.name(one), font=face, fill=SEAT_COLOURS[brief.seat]["ink"],
-                      anchor="lm")
-        x += width + 28
-    return y + row
 
 
 def _base_upgrades(draw, catalog: Catalog, brief: BoardBrief, y: float) -> float:
