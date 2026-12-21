@@ -1062,11 +1062,13 @@ BOARD_GAP = 28
 BOARD_HEADER = 152
 #: The smallest word on the board, in its own pixels.
 BOARD_SMALL = 44
+#: A mark's own label -- "vs." over the ratings, "prod" by the cap.
+BOARD_LABEL = 34
 #: The bays as two rows of two, each facility in the same place all game.
 BOARD_BAYS = (("barracks", "factory"), ("base_defenses", "airport"))
 
 BAY_PAD = 26
-BAY_HEAD = 88
+BAY_HEAD = 112
 BAY_ROW = 92
 #: A line of a unit's traits, under its name.
 BAY_LINE = 50
@@ -1148,18 +1150,23 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
     left, right = x + BAY_PAD, x + width - BAY_PAD
     built = slug in brief.built
     y = top + 16
-    middle = y + BAY_HEAD / 2
+    # The heading's line sits low, under the ratings' "vs.".
+    middle = y + BAY_HEAD - 44
     title = font(56)
     draw.text((left, middle), facility.name, font=title, fill=INK, anchor="lm")
     small = font(BOARD_SMALL, bold=False)
     if built:
         # The production cap as boxes, filled as units are placed.
         placed = sum(int(brief.queued_units.get(unit, 0)) for unit in facility.units)
-        pip, cursor = 26, left + title.getlength(facility.name) + 26
+        pip, cursor = 20, left + title.getlength(facility.name) + 20
+        label = font(BOARD_LABEL, bold=False)
+        draw.text((cursor, middle), "prod", font=label, fill=SOFT_INK, anchor="lm")
+        cursor += label.getlength("prod") + 10
         for index in range(_cap(catalog, brief, slug)):
-            draw.rounded_rectangle((cursor, middle - pip / 2, cursor + pip, middle + pip / 2), radius=6,
+            draw.rounded_rectangle((cursor, middle - pip / 2, cursor + pip, middle + pip / 2), radius=5,
                                    fill=INK if index < placed else WHITE, outline=INK, width=4)
-            cursor += pip + 8
+            cursor += pip + 6
+        draw.text((_cell_left(right, 1) + BAY_CELL / 2, middle - 48), "vs.", font=label, fill=SOFT_INK, anchor="mm")
         for index, kind in enumerate(UnitType):
             draw.text((_cell_left(right, index) + BAY_CELL / 2, middle), TYPE_SHORT[kind], font=small,
                       fill=SOFT_INK, anchor="mm")
@@ -1167,7 +1174,7 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
         _state_chip(draw, "Placed", right, middle, placed=True)
     else:
         needs = facility.requires if facility.requires not in brief.built else None
-        _state_chip(draw, f"Needs {catalog.name(needs)}" if needs else "Build", right, middle,
+        _state_chip(draw, f"Requires {catalog.name(needs)}" if needs else "Build", right, middle,
                     cost=facility.build_cost)
     y += BAY_HEAD
 
@@ -1196,7 +1203,8 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
             words = catalog.name(unit.upgrade)
         else:
             words = unit.name
-            _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2), MUTED, width=3)
+            _dashed_box(draw, (left, middle - BAY_COUNT / 2, left + BAY_COUNT, middle + BAY_COUNT / 2),
+                        TYPE_COLOURS[unit.type][0], width=5)
         draw.text((name_x, middle), words, font=small, fill=MUTED, anchor="lm")
         if built:
             _upgrade_chip(draw, catalog, brief, unit.upgrade, right, middle, "Build" if have else "Upgrade")
@@ -1205,7 +1213,7 @@ def _bay(draw, catalog: Catalog, brief: BoardBrief, slug: str, x: float, top: fl
     upgrade = facility.infrastructure_upgrade
     if built and upgrade not in brief.built:
         middle = y + BAY_ROW / 2
-        words = f"Raise cap to {facility.upgraded_production_cap}"
+        words = f"Raise prod cap to {facility.upgraded_production_cap}"
         if facility.unit_upgrades_allowed_upgraded > facility.unit_upgrades_allowed:
             words += ", second upgrade"
         draw.text((left, middle), words, font=small, fill=MUTED, anchor="lm")

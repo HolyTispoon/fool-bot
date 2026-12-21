@@ -544,7 +544,8 @@ upgrade (TNP 6.9, the author, 2026-11-06), and since it is no
 facility's it never holds a facility standing (`battle.destroyable`).
 
 **The board is laid out for Discord** (`render_board`; the author,
-2026-12-21, choosing "B, four bays" of four drafts on a canvas). Board
+2026-12-21, choosing "B, four bays" of four drafts on a canvas, and the labels from the
+author's comments there). Board
 v4's arrangement -- four columns, a card a unit, a footer of tables --
 stays the print-and-play board, which is `tnpkit/boards.py`'s own
 drawing; on Discord its words were too small and most of it was the
@@ -553,14 +554,15 @@ same every turn. So:
 - **Four bays, two by two**, Barracks and Factory over Base Defenses and
   Airport, each facility in the same place all game, a solid border once
   built and a dashed one until then. A bay not built says what it costs,
-  or which facility it needs first.
-- **The production cap is boxes** beside the facility's name, filled as
-  units are placed on it.
+  or which facility it requires first.
+- **The production cap is boxes** beside the facility's name, after a
+  small "prod", filled as units are placed on it.
 - **A unit is a row**: how many the seat has on its type's colour
   (infantry green, armored red, air blue), its name, its cost, and its
   three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
-  under one heading a bay. A unit still to be unlocked is its name and
-  its upgrade's cost; one the seat has but cannot build now, its
+  under one heading a bay, "vs." over Inf, Arm and Air. A unit still to
+  be unlocked is its name and its upgrade's cost, its empty square
+  dashed in its type's colour; one the seat has but cannot build now, its
   facility or upgrade destroyed, keeps its traits and ratings, its name
   grey and no cost.
 - **Its traits are the line under its name** (the author, 2026-12-21),
