@@ -222,8 +222,10 @@ class TnpBattleTests(unittest.IsolatedAsyncioTestCase):
         """Two kinds of unit a side, so placing and the targets go back
         and forth (the author, 2026-11-06, on PR #713: "ping each
         time"): every hand-over inside a round is one message pinging
-        the person now asked, and nobody else; no click spends more than
-        three requests on the channel."""
+        the person now asked, and nobody else; no click inside the
+        battle spends more than three requests on the channel, and the
+        one that ends it, which runs on through Production, two more for
+        the seats' boards."""
         turn = self.turn
         match = turn.match()
         match.areas["14"].controller = "green"
@@ -236,7 +238,7 @@ class TnpBattleTests(unittest.IsolatedAsyncioTestCase):
         await turn.lock(view)
         view, _ = await turn.my_board("green")
         await turn.lock(view)
-        call, handovers, pings, most = None, 0, [], 0
+        call, handovers, pings, most, last = None, 0, [], 0, 0
         with dice(turn, 2):
             for _ in range(200):
                 if turn.match().battle is None:
@@ -246,8 +248,11 @@ class TnpBattleTests(unittest.IsolatedAsyncioTestCase):
                 before = len(turn.channel.requests)
                 call = await answer_first(turn, view)
                 spent = turn.channel.requests[before:]
-                most = max(most, len(spent))
                 now = turn.match()
+                if now.battle is None:
+                    last = len(spent)
+                else:
+                    most = max(most, len(spent))
                 recorded = any(kwargs.get("files") for kind, _, kwargs in spent if kind == "send")
                 if now.battle is not None and now.battle.outcome is None and not recorded:
                     if current_view(turn, call).prompt.asked_seat != asked:
@@ -264,6 +269,7 @@ class TnpBattleTests(unittest.IsolatedAsyncioTestCase):
             (pinged,) = ping["allowed_mentions"].users
             self.assertTrue(ping["content"].startswith(f"<@{pinged.id}>"))
         self.assertLessEqual(most, 3)
+        self.assertLessEqual(last, 5)
 
     async def test_the_table_is_left_alone_while_only_the_battle_moves(self) -> None:
         turn = self.turn

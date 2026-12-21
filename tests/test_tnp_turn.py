@@ -47,7 +47,8 @@ from tnp.prompts import (
     prompt_for,
 )
 from tnp.briefs import (
-    FACE_DOWN, SHOWN, STRANDED, board_brief, deployment_brief, map_brief, opening_board, opening_map, spots_brief,
+    FACE_DOWN, SHOWN, STRANDED, board_brief, deployment_brief, map_brief, opening_board, opening_map,
+    production_boards, spots_brief,
 )
 from tnp import formatting
 from tnp.tokens import plain
@@ -171,6 +172,24 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(brief.have, {"worker": 3, "mercenary": 3})
         self.assertEqual(brief.available, {"worker": 2, "mercenary": 3})
         self.assertEqual(brief.queued_units, {"worker": 2})
+
+    def test_the_boards_are_public_at_production_alone(self) -> None:
+        """TNP 5.9: both seats' boards to everybody once everything
+        placed is finished; a board is its seat's alone at any other
+        moment, a saved trade among them."""
+        engine, game, match = opening()
+        self.assertEqual(production_boards(engine, match), ())
+        for phase in ("march", "production", "cleanup"):
+            match.phase = phase
+            self.assertEqual(production_boards(engine, match), ())
+        match.phase = "trade"
+        blue, green = production_boards(engine, match, "Turn 1")
+        self.assertEqual((blue.seat, green.seat, blue.caption), ("blue", "green", "Turn 1"))
+        self.assertEqual(blue.available, {"worker": 3, "mercenary": 3})
+        match.advanced = True
+        self.assertEqual(set(production_boards(engine, match)[0].pool), {"materials", "gold"})
+        match.seat("green").plan = {"materials": {}, "gold": {}}
+        self.assertEqual(production_boards(engine, match), ())
 
 
 class DeploymentBriefTests(unittest.TestCase):

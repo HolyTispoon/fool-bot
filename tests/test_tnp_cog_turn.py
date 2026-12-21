@@ -376,15 +376,16 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
                  for kind, _, kwargs in turn.channel.since(answered) if kind == "send"]
         # A message an attack, each with its one picture -- A's two, B's
         # one -- the deployment boards on a message after each spot's
-        # attacks, and none after March: Discord shows several pictures
+        # attacks, and after Production each seat's board: Discord shows several pictures
         # on one message as a cramped grid.
         self.assertEqual(files, [
             ["tnp-attack-A-14.png"], ["tnp-attack-A-15.png"], ["tnp-spots.png"],
             ["tnp-attack-B-13.png"], ["tnp-spots.png"], [],
+            ["tnp-board-blue.png"], ["tnp-board-green.png"],
         ])
         # The rest of area 14's attack, area 15's, then B, then March's
         # end with Production.
-        self.assertEqual(len(sends), 6)
+        self.assertEqual(len(sends), 8)
         self.assertIn("**Blue** (Alice) reveals a Worker in attack A and takes area 14.", sends[0])
         self.assertIn("3 Worker harvest area 14: 3 blue minerals", sends[0])
         self.assertNotIn("area 15", sends[0])
@@ -396,13 +397,16 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sends[4], "Both deployment boards in attack B.")
         self.assertIn("March is over.", sends[5])
         self.assertIn("Production", sends[5])
-        # Both seats are asked to trade: both pinged, on the last message alone.
+        self.assertEqual(sends[6:], ["**Blue** (Alice)'s base after Production.",
+                                     "**Green** (Bob)'s base after Production."])
+        # Both seats are asked to trade: both pinged, on the message with
+        # March's end alone, the boards after it pinging nobody.
         self.assertIn("<@101> <@202> Open **My board** to take your turn.", sends[5])
         self.assertEqual(["view" in one[2] for one in turn.channel.since(answered) if one[0] == "send"],
-                         [False] * 5 + [True])
+                         [False] * 5 + [True, False, False])
         pings = [one[2]["allowed_mentions"] for one in turn.channel.since(answered) if one[0] == "send"]
         self.assertEqual([one.id for one in pings[5].users], [101, 202])
-        self.assertFalse(any(one.users for one in pings[:5]))
+        self.assertFalse(any(one.users for one in pings[:5] + pings[6:]))
         match = turn.match()
         self.assertEqual(match.phase, "trade")
         self.assertEqual({area: match.controller(area) for area in ("13", "14", "15")},
@@ -451,9 +455,9 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         # and every edit through the channel, from the first plan click
         # to turn 2.
         kinds = [kind for kind, _, _ in turn.channel.since(mark)]
-        self.assertEqual(kinds.count("send"), 9)
+        self.assertEqual(kinds.count("send"), 11)
         self.assertEqual(kinds.count("edit"), 4)
-        self.assertEqual(len(kinds), 13)
+        self.assertEqual(len(kinds), 15)
 
         # Turn 2's first lock-in edits the new table: the trades that
         # ended turn 1 stay above its words, and whoever is asked below.
@@ -473,6 +477,28 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("to take your turn", turn.cog.table_text(turn.game, moved))
         # And what the table opened with is on the record, for a restart.
         self.assertEqual(TnpGame.from_dict(turn.game.to_dict()).table_post, turn.game.table_post)
+
+    async def test_production_shows_both_boards_where_nobody_trades(self) -> None:
+        """With nothing to trade the turn runs on to the next one in the
+        same call: the boards go up as Production left them, before the
+        post that opens turn 2."""
+        turn = self.turn
+        blue, _ = await turn.my_board("blue")
+        blue, _ = await turn.build(blue, "mercenary", 1)
+        await turn.lock(blue)
+        green, _ = await turn.my_board("green")
+        self.assertNotIn("after Production", turn.public())
+        mark = len(turn.channel.requests)
+        await turn.lock(green)
+        boards = [call.args[1] for call in tnp_turns.render_board.call_args_list][-2:]
+        self.assertEqual([one.seat for one in boards], ["blue", "green"])
+        self.assertEqual([one.available["mercenary"] for one in boards], [4, 3])
+        self.assertFalse(any(one.queued or one.queued_units for one in boards))
+        sends = [one[2] for one in turn.channel.since(mark) if one[0] == "send"]
+        names = [[one.filename for one in sent.get("files", [])] or [sent["file"].filename]
+                 for sent in sends[-3:]]
+        self.assertEqual(names, [["tnp-board-blue.png"], ["tnp-board-green.png"], ["tnp-map.png"]])
+        self.assertEqual((turn.match().turn, turn.match().phase), (2, "plan"))
 
 
 class TnpTurnRestartTests(unittest.IsolatedAsyncioTestCase):

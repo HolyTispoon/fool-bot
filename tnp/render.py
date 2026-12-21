@@ -1133,7 +1133,7 @@ def _board_header(draw, brief: BoardBrief) -> float:
     if brief.caption:
         draw.text((BOARD_PAD + 36 + title.getlength(words + " "), middle), f"· {brief.caption}",
                   font=font(68, bold=False), fill=WHITE, anchor="lm")
-    amounts = [(key, str(int(brief.pool.get(key, 0)))) for key in POOL]
+    amounts = [(key, str(int(brief.pool[key]))) for key in POOL if key in brief.pool]
     widths = [_pill_width(words, face, height, icon=True) for _, words in amounts]
     x = BOARD_WIDTH - BOARD_PAD - 36 - sum(widths) - 16 * (len(widths) - 1)
     for (key, words), width in zip(amounts, widths):

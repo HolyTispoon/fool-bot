@@ -753,8 +753,9 @@ def produce(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
     """
     Production (TNP 5.9): everything placed in Infrastructure is
     finished -- the units join the seat's available units, ready to
-    deploy next turn, and the facilities and upgrades are built. What a
-    seat produced stays behind its screen: nothing of it is said. Units
+    deploy next turn, and the facilities and upgrades are built. Both
+    seats' boards are open to everybody here (`tnp.briefs.production_boards`)
+    until the next Infrastructure. Units
     queued at a facility a base card destroyed this March are not
     produced. Then each seat trades.
     """
