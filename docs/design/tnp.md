@@ -853,24 +853,25 @@ with the seat by its colour and no player's name, since the reader is
 that player (the author, 2026-12-12): the picture shows the plan and the
 buttons what may be built, placed and deployed, so the plan, the offer
 and the step's hints written out again were a wall of text over them.
-**The attack board says how deployment works**, under the units at
-the base (the author, 2026-12-12: "instructions guiding what can be
-done in deployment", and "on the board not in the discord message"):
-the seat's attack spots and the order March resolves them in -- spot C
-said to open with Command and Control CPU where the seat lacks it --
-the path a ground unit needs and the air units that need none, the
-defense spots, a stranded territory's where there is one, the base's
-with the units that go only there. **Brief, in the author's words**
-(2026-12-12: "trim the instructions ... so it's brief"; the wording
-the author's own, 2026-12-13): no citations, no neutral-against-held
-line and no one-spot-a-territory line, since a player reads it at a
-glance, the panel refuses a second spot, and `/tnp rules` has the
-rest. The words are the model's (`tnp.formatting.deployment_guide`,
-a head and its words a line, tokens intact), carried on
-`DeploymentBrief.guide` from what `deployment_brief` already reads, and
-`render_deployment` draws them, a territory as the board above names
-one. On the picture rather than the panel, so the panel stays two
-lines and the guide sits beside the spots it explains. The advanced game's hand is still said
+**The attack board is drawn for Discord, as the player board is**
+(the author, 2026-12-22, draft A of three on the design canvas: "the
+previous version with the longer text should be the print and play
+version", and the bot's remade "to make it easier to see in discord"):
+2200 wide, the player board's width, with its seat-coloured bar and
+every word at least `BOARD_SMALL`; the attack spots in a row --
+spot C drawn locked, "Needs Command and Control CPU", until the base
+has it -- over defense spots 1 to 3 and the base's; each spot a card
+with its badge as the map marks a pile (the base's the seat's shield),
+its territory large, a chip for who holds an attack's target, a
+stranded territory and an attack with no path now, and a line a unit
+counted in a square of its type's colour; under them what is at the
+base, and what is queued in dashed squares, as the player board counts
+what is in production. **The guide is no longer drawn**: Discord shows
+the picture at about a quarter, where the long text could not be read,
+and the print-and-play deployment board (`tnpkit/boards.py`) carries
+its own. `tnp.formatting.deployment_guide` and `DeploymentBrief.guide`
+still say it (the author's words of 2026-12-13), so it can go back on
+the panel or the picture in a line. The advanced game's hand is still said
 (`cards_lines`), no picture showing it. A trade's words are `tnp.formatting`'s `trade_lines`, off
 its options: the saved trade and what it gains (`TradeOptions.gains`).
 `PlanOptions.cost` stays on the options, which no Discord word reads
@@ -1045,8 +1046,9 @@ taken the revealed piles off it.
   how many piles are there"): `render_spots` over `spots_brief`, kept
   where the run stopped (`Picture.spots`) as the spot left it. Where
   March stops on a question inside a spot, the question and its ping
-  stay on the attack's message, and the boards follow it unpinging. A row a seat, a box a
-  spot: a pile face down in its seat's colour, with nothing of what is
+  stay on the attack's message, and the boards follow it unpinging. Each seat's spots in its
+  own attack board's two rows and cards (draft A, 2026-12-22), under a
+  bar of ink: a pile face down in its seat's colour, with nothing of what is
   in it or where its card sends it; a pile March has shown, with its
   territory and what was revealed; an empty spot dashed. An attack
   spot's pile that resolved unrevealed has left its spot -- home, or
