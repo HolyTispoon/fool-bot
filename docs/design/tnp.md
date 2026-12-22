@@ -889,7 +889,12 @@ now. **Once a seat has locked in, its
 panel still says what it chose** -- "You have locked in your production
 and deployment choices. The game awaits the other player." and the
 plan in words, from the saved plan with no prompt asked
-(`plan_summary_lines`, `Tnp.locked_plan_lines`) -- and **what a
+(`plan_summary_lines`, `Tnp.locked_plan_lines`) -- under **both its
+boards, its player board and its attack board** as the plan left them,
+until the reveal (`Tnp.panel_files`; the author, 2026-12-22): the panel
+is ephemeral, so the deployment it shows is the seat's own eyes alone,
+and two pictures on one message is the one place the cramped grid is
+taken, since the panel has no second message to put one on -- and **what a
 facility is producing is on its units' own rows**: "+2" in the unit's
 square (`render._production_square`, off `BoardBrief.queued_units`), and
 "Under construction" where an upgrade is placed. Stacks of the units'
