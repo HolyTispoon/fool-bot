@@ -7,7 +7,9 @@ seat's panel, the answers it sends, and what a turn puts in the channel.
   options) and its controls (`cogs.tnp_views.panel_view`). A click is
   answered by redrawing the panel in place through the click's own
   response, which spends nothing from the channel's bucket; the board
-  is drawn again only where the turn or the phase has moved since.
+  is drawn again only where the turn or the phase has moved since. A
+  seat that has locked in its plan sees its attack board beside its
+  player board until the reveal.
 - **The table** is edited through the write gate (`BoardRefresher`,
   docs/design/rate-limits.md) as a seat locks in and as the map moves:
   who has locked in, and nothing of either plan.
@@ -197,7 +199,7 @@ class TurnMixin:
             state = replace(state, drawn=self.panel_picture_key(match, seat, prompt, state))
             await interaction.followup.send(
                 self.panel_text(game, match, seat, prompt, state),
-                file=await self.panel_file(match, seat, prompt, state),
+                files=await self.panel_files(match, seat, prompt, state),
                 view=panel_view(self, game.game_id, seat, prompt, state) or discord.utils.MISSING,
                 ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none(),
@@ -220,15 +222,24 @@ class TurnMixin:
                     state.pile if self.deploying(prompt, state) else None, state.targets)
         return key
 
-    async def panel_file(self, match, seat: str, prompt: Optional[PendingPrompt], state: PanelState) -> discord.File:
-        """The picture under a seat's panel: its attack board in the
-        plan's Deployment step, its player board otherwise."""
+    async def panel_files(self, match, seat: str, prompt: Optional[PendingPrompt],
+                          state: PanelState) -> list[discord.File]:
+        """The pictures under a seat's panel: its attack board in the
+        plan's Deployment step; its player board **and** its attack board
+        once it has locked in its plan, until the reveal -- the whole plan
+        it is waiting on, its own alone, since the panel is ephemeral
+        (the author, 2026-12-22); its player board otherwise."""
         if self.deploying(prompt, state):
-            brief = deployment_brief(self.engine, match, seat, self.picked_spot(seat, prompt, state),
-                                     board_caption(match))
-            png = await asyncio.to_thread(render_deployment, self.catalog, brief)
-            return discord.File(io.BytesIO(png), filename=DEPLOYMENT_FILENAME.format(seat=seat))
-        return await self.board_file(match, seat)
+            return [await self.deployment_file(match, seat, self.picked_spot(seat, prompt, state))]
+        board = await self.board_file(match, seat)
+        if prompt is None and match.phase == PLAN and match.seat(seat).locked:
+            return [board, await self.deployment_file(match, seat)]
+        return [board]
+
+    async def deployment_file(self, match, seat: str, picked: Optional[str] = None) -> discord.File:
+        brief = deployment_brief(self.engine, match, seat, picked, board_caption(match))
+        png = await asyncio.to_thread(render_deployment, self.catalog, brief)
+        return discord.File(io.BytesIO(png), filename=DEPLOYMENT_FILENAME.format(seat=seat))
 
     def picked_spot(self, seat: str, prompt: PendingPrompt, state: PanelState) -> Optional[str]:
         """The attack board's name of the pile the panel is changing."""
@@ -305,7 +316,7 @@ class TurnMixin:
 
     def locked_plan_lines(self, match, seat: str) -> list[str]:
         """A locked seat's plan in words -- each attack and defense, and
-        what its Infrastructure costs (TNP 5.2, 5.3) -- since no picture is put up beside a locked panel."""
+        what its Infrastructure costs (TNP 5.2, 5.3) -- beside the two boards a locked panel shows."""
         state = match.seat(seat)
         if match.phase != PLAN or not state.plan:
             return []
@@ -353,7 +364,7 @@ class TurnMixin:
             # is drawn again, through the click's own webhook.
             await interaction.response.defer()
             await interaction.edit_original_response(
-                attachments=[await self.panel_file(match, seat, prompt, state)], **fields,
+                attachments=await self.panel_files(match, seat, prompt, state), **fields,
             )
         else:
             await interaction.response.edit_message(**fields)

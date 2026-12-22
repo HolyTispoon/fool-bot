@@ -349,7 +349,7 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([one.args[2] for one in brief.call_args_list], [seat])
             (sent,) = call.followup.send.await_args_list
             self.assertTrue(sent.kwargs["ephemeral"])
-            self.assertEqual(sent.kwargs["file"].filename, f"tnp-board-{seat}.png")
+            self.assertEqual([one.filename for one in sent.kwargs["files"]], [f"tnp-board-{seat}.png"])
             boards[seat] = sent.args[0]
         self.assertEqual(boards["blue"], (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
@@ -373,7 +373,7 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         await table.click(view, "start", table.blue)
         call = await table.click(TableView(table.cog, table.game.game_id), "board", table.blue)
         self.assertEqual(
-            [sent.kwargs["file"].filename for sent in call.followup.send.await_args_list],
+            [sent.kwargs["files"][0].filename for sent in call.followup.send.await_args_list],
             ["tnp-board-blue.png", "tnp-board-green.png"],
         )
 

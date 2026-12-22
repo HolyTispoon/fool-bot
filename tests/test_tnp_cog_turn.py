@@ -352,8 +352,15 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Your plan:", call.text())
         self.assertIn("Currently producing: 2 Workers\n", call.text())
         self.assertIn("- It costs ", call.text())
+        # Under it, its player board and its attack board, to Blue alone.
+        self.assertEqual([one.filename for one in call.last()[2]["attachments"]],
+                         ["tnp-board-blue.png", "tnp-deployment-blue.png"])
         self.assertIsNone(view)
         self.assertNotIn("Worker", turn.public())
+        self.assertNotIn("tnp-deployment-blue.png", [
+            getattr(one, "filename", None) for _, _, kwargs in turn.channel.requests
+            for one in kwargs.get("attachments", []) + kwargs.get("files", []) + [kwargs.get("file")]
+        ])
 
     async def test_a_whole_turn_from_infrastructure_to_cleanup(self) -> None:
         """
