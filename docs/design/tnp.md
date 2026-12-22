@@ -869,9 +869,13 @@ base, and what is queued in dashed squares, as the player board counts
 what is in production. **The guide is no longer drawn**: Discord shows
 the picture at about a quarter, where the long text could not be read,
 and the print-and-play deployment board (`tnpkit/boards.py`) carries
-its own. `tnp.formatting.deployment_guide` and `DeploymentBrief.guide`
-still say it (the author's words of 2026-12-13), so it can go back on
-the panel or the picture in a line. The advanced game's hand is still said
+its own. **Deployment help**, a button on the Deployment step's first row,
+sends it to the clicker alone and leaves the panel as it is (the
+author, 2026-12-22): `tnp.formatting.deployment_guide` off the plan's
+options -- its spots, defense spots, stranded territories and base-only
+units -- in the author's own words, edited on the design canvas the
+same day, citations kept, and `deployment_help` its message.
+`DeploymentBrief.guide` still carries it for a picture that wants it. The advanced game's hand is still said
 (`cards_lines`), no picture showing it. A trade's words are `tnp.formatting`'s `trade_lines`, off
 its options: the saved trade and what it gains (`TradeOptions.gains`).
 `PlanOptions.cost` stays on the options, which no Discord word reads

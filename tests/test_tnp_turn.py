@@ -363,19 +363,22 @@ class PlanCheckTests(unittest.TestCase):
         self.refused({"defense": {**three, fourth: {"mercenary": 1}}}, "TNP 2.5")
 
     def test_the_attack_board_says_how_deployment_works_for_its_spots(self) -> None:
-        """The guide under the attack board follows the seat's spots:
-        spot C named where the seat has it, and said to open with Command
-        and Control CPU where it has not (TNP 2.5)."""
+        """How deployment works follows the seat's spots: spot C named
+        where the seat has it, and said to open with Command and Control
+        CPU where it has not (TNP 2.5)."""
         guide = dict(deployment_brief(self.engine, self.match, "blue").guide)
-        self.assertIn("all players' A spaces are resolved, then B.", guide["Attack A and B:"])
-        self.assertIn("Space C opens with Command and Control CPU.", guide["Attack A and B:"])
-        self.assertIn("Defense spots 1 to 3:", guide)
+        self.assertIn("March resolves every A, then every B.", guide["Attack A and B"])
+        self.assertIn("Spot C opens once your base has Command and Control CPU.", guide["Attack A and B"])
+        self.assertIn("Defense 1 to 3", guide)
+        self.assertIn("Battle", guide)
         self.assertNotIn("Stranded", guide)
-        self.assertIn("{unit:smart_mines}", guide["Base defense:"])
+        self.assertIn("{unit:smart_mines}", guide["Base defense"])
         three = dict(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
-        self.assertIn("A spaces are resolved, then B, then C.", three["Attack A, B and C:"])
-        self.assertNotIn("Space C opens", three["Attack A, B and C:"])
+        self.assertIn("March resolves every A, then every B, then every C.", three["Attack A, B and C"])
+        self.assertNotIn("Spot C opens", three["Attack A, B and C"])
         self.assertIn("{area:9}", three["Stranded"])
+        words = formatting.deployment_help(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
+        self.assertTrue(words.startswith("**How deployment works**\n**Attack A, B and C** One attack each"))
 
     def test_one_card_a_territory(self) -> None:
         """A territory goes into one spot a turn: never two attacks, nor an
