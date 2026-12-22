@@ -186,16 +186,19 @@ class PanelView(SafeView):
         """A word on a row, as a button nobody can press."""
         self.button(text, discord.ButtonStyle.secondary, self.on_nothing, row=row, disabled=True)
 
-    def buttons(self, choices: list[Choice], rows: tuple[int, ...], key: str) -> None:
+    def buttons(self, choices: list[Choice], rows: tuple[int, ...], key: str, *,
+                fixed: tuple = ()) -> None:
         """`choices` across `rows`, a page at a time where they do not
-        fit, the last place a **▶** to the next page."""
-        room = ROW_BUTTONS * len(rows)
+        fit, the last place a **▶** to the next page; `fixed` after them
+        on every page."""
+        room = ROW_BUTTONS * len(rows) - len(fixed)
         pages, shown = 1, choices
         if len(choices) > room:
             per = room - 1
             pages = -(-len(choices) // per)
             page = self.state.page(key) % pages
             shown = choices[page * per:(page + 1) * per]
+        shown = [*shown, *fixed]
         for index, one in enumerate(shown):
             self.button(one.label, one.style, one.callback, row=rows[index // ROW_BUTTONS],
                         choice=one.choice, disabled=one.disabled)
@@ -247,8 +250,8 @@ class PlanPanelView(PanelView):
     a unit to build, each press one more, a button a facility or
     upgrade to place or take back. **② Deployment**: a button a pile --
     each attack spot, the base's, the three defense spots -- its
-    territory from a menu, a button a unit at the base and a row for its
-    count. **Clear** empties the step shown; **Lock in plan** locks the
+    territory from a menu, a button a unit at the base, each press one
+    more in the pile shown, and **Clear** that pile. **Clear** empties the step shown; **Lock in plan** locks the
     whole plan, asking once more where a step is empty. Every change
     saves the whole plan.
     """
@@ -437,26 +440,34 @@ class PlanPanelView(PanelView):
             slug for slug, count in self.options.available.items()
             if count and (pile == "base" or slug not in self.options.base_only)
         ]
+        here = self.pile_units(pile)
+        fixed = []
+        if pile != "base":
+            fixed.append(Choice("Change territory…", self.on_choose_territory, choice=("territory",)))
+        fixed.append(Choice(f"Clear {self.pile_words(pile)}", self.on_clear_pile, discord.ButtonStyle.danger,
+                            ("clear", "pile"), disabled=not any(here.values())))
         if not units:
             self.label("Nothing at your base to deploy here", row=3)
+            self.buttons(fixed, rows=(4,), key="fixed")
             return
-        here = self.pile_units(pile)
-        chosen = self.state.unit if self.state.unit in units else units[0]
-        choices = [
-            Choice(f"{self.name(slug)} · {self.left(slug)} left", self.deploy_picker(slug),
-                   discord.ButtonStyle.primary if slug == chosen else discord.ButtonStyle.secondary,
-                   ("unit", slug))
-            for slug in units
-        ]
-        if pile != "base":
-            choices.append(Choice("Change territory…", self.on_choose_territory, choice=("territory",)))
-        self.buttons(choices, rows=(3,), key="units")
-        current = int(here.get(chosen, 0))
-        where = ("the base defense" if pile == "base"
-                 else f"defense {self.spot_label(pile)}" if pile.startswith("d:") else f"attack {pile}")
-        self.counter_row(f"{self.name(chosen)} in {where}: {current}", current,
-                         current + self.left(chosen), self.deploy_count(pile, chosen), row=4,
-                         choice=("count",))
+        choices = []
+        for slug in units:
+            count, left = int(here.get(slug, 0)), self.left(slug)
+            choices.append(Choice(
+                self.name(slug) + (f" · {count} here" if count else "") + f" · {left} left",
+                self.deploy_one(pile, slug),
+                discord.ButtonStyle.primary if count else discord.ButtonStyle.secondary,
+                ("unit", slug), disabled=left <= 0,
+            ))
+        self.buttons(choices, rows=(3, 4), key="units", fixed=fixed)
+
+    def pile_words(self, pile: str) -> str:
+        """A pile in a sentence: "attack A", "defense 2", "base defense"."""
+        if pile == "base":
+            return "base defense"
+        if pile.startswith("d:"):
+            return f"defense {self.spot_label(pile)}"
+        return f"attack {pile}"
 
     def territory_menu(self, pile: str, row: int) -> None:
         """A pile's territory: for an attack, every target whose card is
@@ -499,11 +510,6 @@ class PlanPanelView(PanelView):
             await self.answer(interaction, None, replace(self.state, pile=pile, choosing=False))
         return pressed
 
-    def deploy_picker(self, unit: str):
-        async def pressed(interaction) -> None:
-            await self.answer(interaction, None, replace(self.state, unit=unit))
-        return pressed
-
     async def on_choose_territory(self, interaction) -> None:
         await self.answer(interaction, None, replace(self.state, choosing=True))
 
@@ -523,8 +529,12 @@ class PlanPanelView(PanelView):
             plan["attacks"][pile]["target"] = area
         await self.answer(interaction, self.save(plan), state)
 
-    def deploy_count(self, pile: str, unit: str):
-        async def apply(interaction, value: int) -> None:
+    def deploy_one(self, pile: str, unit: str):
+        """One more of `unit` in the pile shown, saved (the author,
+        2026-12-22: "when you press a worker button, it adds 1 worker to
+        the space currently deployed"); a pile with no territory yet asks
+        for one first. **Clear** is how a count goes back down."""
+        async def pressed(interaction) -> None:
             plan = copy.deepcopy(self.plan)
             area = self.pile_area(pile)
             state = replace(self.state, unit=unit)
@@ -532,15 +542,34 @@ class PlanPanelView(PanelView):
                 await self.answer(interaction, None, replace(state, choosing=True))
                 return
             if pile == "base" or pile.startswith("d:"):
-                plan["defense"].setdefault(area, {})[unit] = value
+                units = plan["defense"].setdefault(area, {})
+                units[unit] = int(units.get(unit, 0)) + 1
                 if pile == NEW_DEFENSE:
                     state = replace(state, pile=f"d:{area}", targets=_with(state.targets, pile, None))
             else:
                 attack = plan["attacks"].get(pile) or {"target": area, "units": {}}
-                attack["units"][unit] = value
+                attack["units"][unit] = int(attack["units"].get(unit, 0)) + 1
                 plan["attacks"][pile] = attack
             await self.answer(interaction, self.save(plan), state)
-        return apply
+        return pressed
+
+    async def on_clear_pile(self, interaction) -> None:
+        """**Clear** the pile shown: its units back to the base, its
+        territory kept on the panel so the next unit goes to the same
+        place."""
+        pile = self.state.pile
+        plan = copy.deepcopy(self.plan)
+        area = self.pile_area(pile)
+        state = self.state
+        if pile == "base":
+            plan["defense"].pop(base_of(self.seat), None)
+        elif pile.startswith("d:"):
+            plan["defense"].pop(area, None)
+            state = replace(state, pile=NEW_DEFENSE, targets=_with(state.targets, NEW_DEFENSE, area))
+        else:
+            plan["attacks"].pop(pile, None)
+            state = replace(state, targets=_with(state.targets, pile, area))
+        await self.answer(interaction, self.save(plan), state)
 
     # -- ③ Techs, the advanced game's cards ------------------------------
 

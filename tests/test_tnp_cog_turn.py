@@ -127,14 +127,6 @@ class Turn:
     def has(self, view, choice: tuple) -> bool:
         return any(getattr(item, "choice", None) == choice for item in view.children)
 
-    async def count_to(self, view, current: int, wanted: int):
-        """The count row's −1 and +1 pressed until it reads `wanted`."""
-        call = None
-        while current != wanted:
-            view, call = await self.click(view, ("count", "+1" if wanted > current else "−1"))
-            current += 1 if wanted > current else -1
-        return view, call
-
     async def build(self, view, unit: str, count: int):
         """① Infrastructure: `count` of `unit` built, its button pressed
         once a unit -- **Clear** first where the plan already holds more."""
@@ -152,7 +144,7 @@ class Turn:
     async def deploy(self, view, pile: str, units: dict, target=None):
         """② Deployment: a pile -- an attack spot, "base", or the next
         defense spot ("defense") -- its territory from the menu, then each
-        unit by its button and +1."""
+        unit's button pressed once a unit."""
         if not self.has(view, ("step", "deployment")) or view.state.step != "deployment":
             view, _ = await self.click(view, ("step", "deployment"))
         view, call = await self.click(view, ("pile", "d:new" if pile == "defense" else pile))
@@ -160,8 +152,8 @@ class Turn:
             placeholder = "Attack" if pile not in ("defense", "base") else "Defense"
             view, call = await self.choose(view, placeholder, target)
         for unit, count in units.items():
-            view, call = await self.click(view, ("unit", unit))
-            view, call = await self.count_to(view, 0, count)
+            for _ in range(count):
+                view, call = await self.click(view, ("unit", unit))
         return view, call
 
     async def lock(self, view):
@@ -275,6 +267,22 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         paths = [option.description is None for option in select.options]
         self.assertEqual(paths, sorted(paths, reverse=True))
         self.assertIsNone(turn.match().seat("blue").plan)
+
+    async def test_a_unit_button_adds_one_to_the_spot_shown_and_clear_empties_it(self) -> None:
+        """The author, 2026-12-22: a unit's button adds one to the spot
+        shown, and **Clear** the spot starts it again, its territory
+        kept."""
+        turn = self.turn
+        view, _ = await turn.my_board("blue")
+        view, _ = await turn.deploy(view, "A", {"worker": 2}, target="14")
+        self.assertEqual(turn.match().seat("blue").plan["attacks"]["A"], {"target": "14", "units": {"worker": 2}})
+        label = find_button(view, ("unit", "worker")).label
+        self.assertIn("· 2 here ·", label)
+        view, _ = await turn.click(view, ("clear", "pile"))
+        self.assertEqual(turn.match().seat("blue").plan["attacks"], {})
+        self.assertEqual(view.state.pile, "A")
+        view, _ = await turn.click(view, ("unit", "worker"))
+        self.assertEqual(turn.match().seat("blue").plan["attacks"]["A"], {"target": "14", "units": {"worker": 1}})
 
     async def test_deployment_help_says_how_deployment_works_to_the_clicker(self) -> None:
         """**Deployment help** under the Deployment step: the author's

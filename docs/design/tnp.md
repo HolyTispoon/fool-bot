@@ -826,9 +826,15 @@ it reads the count planned, greys at the most its supply and facility
 allow, the model refuses what the pool or the cap cannot take, and
 **Clear Infrastructure** is the reset -- the −1/+1 row under a picked
 unit cost a click to pick and a click to count, for the one direction
-that is nearly always wanted. A deployment count is still a row of its
-own -- what it reads, **−1**, **+1**, all of it, **0** -- and a row too long for five
-buttons pages with a **▶**.
+that is nearly always wanted. **A unit to deploy is the same** (the
+author, 2026-12-22: "when you press a worker button, it adds 1 worker
+to the space currently deployed"): a button a unit at the base, reading
+how many are in the spot shown and how many are left, greyed when none
+is left, and **Clear** beside them empties that one spot -- its units
+back to the base, its territory kept on the panel -- where **Clear
+Deployment** on the top row empties every spot. A row too long for five
+buttons pages with a **▶**, the spot's **Change territory…** and
+**Clear** on every page.
 
 **The plan is two steps, each with its own picture** (the author,
 2026-11-06: "a clear separation between infrastructure and
