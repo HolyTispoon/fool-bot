@@ -276,6 +276,22 @@ class TnpTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(paths, sorted(paths, reverse=True))
         self.assertIsNone(turn.match().seat("blue").plan)
 
+    async def test_deployment_help_says_how_deployment_works_to_the_clicker(self) -> None:
+        """**Deployment help** under the Deployment step: the author's
+        words, privately, with the panel and the plan left as they are."""
+        turn = self.turn
+        view, _ = await turn.my_board("blue")
+        view, _ = await turn.click(view, ("step", "deployment"))
+        _, call = await turn.click(view, ("help",))
+        kind, _, kwargs = call.last()
+        self.assertTrue(kwargs.get("ephemeral"))
+        self.assertIsNone(kwargs.get("view"))
+        self.assertTrue(call.text().startswith("**How deployment works**\n**Attack A and B** One attack each"))
+        self.assertIn("**Battle** If your forces meet", call.text())
+        self.assertIn("Smart Mines", call.text())
+        self.assertNotIn("{unit:", call.text())
+        self.assertIsNone(turn.match().seat("blue").plan)
+
     async def test_a_territory_goes_into_one_spot(self) -> None:
         """TNP 2.5: a target whose card is in another spot is not
         offered."""

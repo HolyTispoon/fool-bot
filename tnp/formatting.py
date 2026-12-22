@@ -261,35 +261,46 @@ def _listed(names: Sequence[str]) -> str:
 def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequence[str] = (),
                      base_only: Sequence[str] = ()) -> tuple[tuple[str, str], ...]:
     """
-    What the Deployment step lets a seat do, as its attack board says it
-    (TNP 2.5, 5.3 to 5.7, 7), briefly -- a head and a few words a line,
-    with no citation, since a player reads it at a glance (the author,
-    2026-12-12): the attack spots the seat has and the order March
-    resolves them in, spot C said to open with Command and Control CPU
-    where the seat lacks it; the path a ground unit needs and the air
-    units that need none; the defense spots, the stranded units and the
-    base's spot with the units that go only there -- in the author's own
-    words of 2026-12-13.
+    How deployment works (TNP 2.5, 5.3 to 5.7, 7), a head and its words a
+    line, in the author's own words of 2026-12-22 (edited on the design
+    canvas, for the panel's **Deployment help**): the attack spots the
+    seat has and the order March resolves them in, spot C said to open
+    with Command and Control CPU where the seat lacks it; the path a
+    ground unit needs and the air units that need none; when there is a
+    battle; the defense spots, the stranded units and the base's spot
+    with the units that go only there.
     """
     spots = list(spots)
-    attack = (f"each with a force attacking one target territory. During March all players' "
-              f"{spots[0]} spaces are resolved, then {', then '.join(spots[1:])}.")
+    attack = ("One attack each, on a territory or the other base: pick the spot, its target, then its units. "
+              f"March resolves every {spots[0]}, then {', then '.join(f'every {one}' for one in spots[1:])}.")
     if "C" not in spots:
-        attack += " Space C opens with Command and Control CPU."
+        attack += " Spot C opens once your base has Command and Control CPU."
     guide = [
-        (f"Attack {_listed(spots)}:", attack),
-        ("Ground units", "need a path of your territories to the target."),
-        ("Air units", "need no path but cannot take a territory alone."),
-        (f"Defense spots 1 to {defense_spots}:", "place forces to defend controlled territories."),
+        (f"Attack {_listed(spots)}", attack + " (TNP 2.5, 5.4)"),
+        ("Ground units need a path", "of territories you hold from your base to the target when the attack "
+         "resolves. A target with no current path can still be reached if an earlier attack takes the "
+         "territory between; without a path then, the ground units go back to base. (TNP 5.3)"),
+        ("Air units attack anywhere", "with no path needed, but alone they take no territory. (TNP 5.3, 5.5)"),
+        ("Battle", "If your forces meet the forces of an opponent in the target territory, there is a battle. "
+         "(TNP 5.5, 5.6)"),
+        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you control that are "
+         "connected to your base. Your units there fight whoever attacks it this turn. (TNP 2.5)"),
     ]
     if stranded:
-        guide.append(("Stranded", f"units in {_listed([tokens.area(area) for area in stranded])} "
-                      "stay put."))
-    base = "Place units to defend your base."
+        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} take up "
+                      "a defense spot and cannot be deployed. (TNP 5.7)"))
+    base = "A spot for units defending your base."
     if base_only:
-        base += f" {_listed([tokens.unit(slug) for slug in base_only])} can only go here."
-    guide.append(("Base defense:", base))
+        base += (f" Base defense units ({_listed([tokens.unit(slug) for slug in base_only])}) can only be "
+                 "placed here.")
+    guide.append(("Base defense", base + " (TNP 7)"))
     return tuple(guide)
+
+
+def deployment_help(guide: Sequence[tuple[str, str]]) -> str:
+    """**Deployment help**'s message: a title, then a line a head and its
+    words, the head bold."""
+    return "\n".join(["**How deployment works**", *(f"**{head}** {words}" for head, words in guide)])
 
 
 def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int]) -> list[str]:

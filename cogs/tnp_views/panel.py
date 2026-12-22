@@ -40,7 +40,7 @@ from typing import Callable, Mapping, Optional
 import discord
 
 from cogs.tnp_views.base import SafeView, send_ephemeral
-from tnp.formatting import TOKEN_WORDS
+from tnp.formatting import TOKEN_WORDS, deployment_guide, deployment_help
 from tnp.prompts import Action, PendingPrompt, PromptKind
 from tnp.turn import area_order, base_of
 
@@ -402,6 +402,14 @@ class PlanPanelView(PanelView):
             defenses.append(NEW_DEFENSE)
         return [*self.options.spots, "base"], defenses
 
+    async def on_help(self, interaction) -> None:
+        """**Deployment help**: how deployment works, in the author's
+        words (`tnp.formatting.deployment_guide`), to the clicker alone;
+        the panel stays as it is."""
+        guide = deployment_guide(self.options.spots, self.options.defense_spots, self.options.stranded,
+                                 self.options.base_only)
+        await send_ephemeral(interaction, self.cog.render_text(deployment_help(guide), self.game()))
+
     def pile_button_label(self, pile: str) -> str:
         if pile == "base":
             return "Base defense"
@@ -421,6 +429,7 @@ class PlanPanelView(PanelView):
                 self.button(self.pile_button_label(one),
                             discord.ButtonStyle.primary if one == pile else discord.ButtonStyle.secondary,
                             self.pile_picker(one), row=row, choice=("pile", one))
+        self.button("Deployment help", discord.ButtonStyle.secondary, self.on_help, row=1, choice=("help",))
         if pile != "base" and (self.pile_area(pile) is None or self.state.choosing):
             self.territory_menu(pile, row=3)
             return
