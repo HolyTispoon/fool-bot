@@ -192,6 +192,21 @@ Design notes for fool-bot; the map is [CLAUDE.md](../../CLAUDE.md), the rules ar
     file being unreadable must not block the bot saving its own. The
     default is resolved at call time rather than as a default argument,
     so a test that points `GAMES_FILE` at a tempdir moves it.
+- **The games file is written whole on every save**, every game it holds --
+  finished ones included, each with its match and, for Codex, three turn
+  snapshots -- synchronously, on the event loop, before the click that
+  caused it is acknowledged. Its cost grows with the file and counts against
+  Discord's three seconds. A Codex game played to the end is about 200 KB of
+  indented JSON; on a container, 100 such games took about 620 ms a save
+  with `json.dump` into the file and about 220 ms with `json.dumps` and one
+  write (2026-12-03). The two give the same bytes: `dump` runs Python's
+  pure encoder chunk by chunk, `dumps` the C one. So `gamekit.storage`
+  encodes with `dumps`, and every games file through it -- D12 Ball's,
+  Codex's, TNP's, the Codex publisher's record -- saves that much faster.
+  What is left is mostly each record's `to_dict` (`asdict` deep-copies the
+  match), roughly linear in the number of games: a Codex click's apply and
+  save are logged at INFO ("A Codex action applied and saved in N ms") so
+  the live host's number is read, not guessed.
 - **Startup drops finished games whose channel was deleted.** The archiving
   sweep in `on_ready` prunes a finished game when Discord answers its channel
   lookup with a 404, because there is nothing left to archive and the record
