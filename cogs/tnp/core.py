@@ -34,8 +34,10 @@ LOGGER = logging.getLogger(__name__)
 #: March attack, so each attack spot's lines are posted with the map as
 #: that spot left it (docs/design/tnp.md, "The turn on Discord"), and
 #: after each battle round's end, so a round is its own record with the
-#: battle as the round left it ("Battles on Discord").
-STOPS = frozenset({FollowOnStep.MARCH, FollowOnStep.END_ROUND})
+#: battle as the round left it ("Battles on Discord"); and at Production,
+#: whose boards are public there alone and are kept before a trade or the
+#: next turn moves them.
+STOPS = frozenset({FollowOnStep.MARCH, FollowOnStep.END_ROUND, FollowOnStep.PRODUCE})
 
 #: The steps whose lines are their own group (`Batching.own_message`):
 #: a battle's outcome put on the map, which closes the battle's last
@@ -91,6 +93,7 @@ class CoreMixin:
             LOGGER.exception("The TNP games file could not be read; TNP starts with no games.")
             self.games = {}
         self.restore_saved_views()
+        await self.tokens.refresh(self.bot)
 
     # -- The service --------------------------------------------------------
 
@@ -166,6 +169,9 @@ class CoreMixin:
         # The match is read once here, so a save that no longer loads is
         # logged as the game's, not found by the first click on it.
         MatchState.from_dict(game.match_state)
+        # By custom id alone, whatever the message: **My board** under every
+        # turn's post, and `/tnp show_game`'s copies of the table.
+        self.bot.add_view(TableView(self, game.game_id))
         if game.table_message_id is None:
             LOGGER.error(
                 "TNP game %s (#%s) is being played and has no table message to re-arm; "

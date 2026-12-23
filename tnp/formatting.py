@@ -1,7 +1,7 @@
 """
 Plain-text wording over TNP's data, with no Discord in it: what
 `/tnp unit` answers, and since step 5 the table's lines -- the turn, the
-phase and who has locked in -- and a pool in words. The words are the
+phase and who has locked in -- and a seat's pool line. The words are the
 model's (CLAUDE.md, "The model and the Discord layer", principle 5); the
 cog only posts them, rendering the seat tokens at its door.
 """
@@ -118,17 +118,6 @@ PHASE_NAMES = {
 #: not locked in.
 ANSWERING = {"plan": "planning", "trade": "trading"}
 
-#: A pool's parts, in the order the board shows them (TNP 2.2), each
-#: with its one and its many.
-POOL_WORDS = (
-    ("materials", "material", "materials"),
-    ("gold", "gold", "gold"),
-    ("blue_minerals", "blue mineral", "blue minerals"),
-    ("orange_minerals", "orange mineral", "orange minerals"),
-    ("gems", "gem", "gems"),
-)
-
-
 def phase_heading(match: "MatchState") -> str:
     """"**Turn 1**: Infrastructure and Deployment" -- the table's first
     line, and the map's caption without the bold."""
@@ -184,14 +173,51 @@ def table_lines(engine: "RulesEngine", game, match: "MatchState") -> list[str]:
     return lines
 
 
-def pool_text(pool: Mapping[str, int]) -> str:
-    """"5 materials, 0 gold, 1 blue mineral, 0 orange minerals, 0 gems"
-    -- every part, a 0 included, since the pool is the seat's to spend."""
-    parts = []
-    for key, one, many in POOL_WORDS:
-        count = int(pool.get(key, 0))
-        parts.append(f"{count} {one if count == 1 else many}")
-    return ", ".join(parts)
+def seen_lines(seen) -> list[str]:
+    """
+    **Units seen**, public: each seat's units the game has shown, by
+    unit -- the most March showed in one turn, and that turn, and how
+    many battles have killed (`tnp.turn.units_seen`). A record of what
+    was shown, never of what a seat holds now.
+    """
+    from tnp.battle import SEATS
+
+    lines = ["**Units seen so far**: the most of each unit March has shown in one turn, "
+             "and how many battles have killed."]
+    for seat in SEATS:
+        units = seen.get(seat, {})
+        lines.append(f"{tokens.seat(seat)}:")
+        if not units:
+            lines.append("- Nothing shown yet.")
+            continue
+        for slug, one in units.items():
+            parts = []
+            if one.most:
+                parts.append(f"{one.most} shown in turn {one.turn}")
+            if one.lost:
+                parts.append(f"{one.lost} killed in battle")
+            lines.append(f"- {tokens.unit(slug)}: {'; '.join(parts)}")
+    return lines
+
+
+def pool_line(pool: Mapping[str, int]) -> str:
+    """"Current pool: {material:3} · {gold:0}": what a seat may spend,
+    and nothing else of its pool -- the board shows its minerals and gems
+    (the author, 2026-12-21)."""
+    return (f"Current pool: {tokens.material(int(pool.get('materials', 0)))} · "
+            f"{tokens.gold(int(pool.get('gold', 0)))}")
+
+
+def producing_line(units: Mapping[str, int], structures: Sequence[str], techs: Mapping) -> Optional[str]:
+    """"Currently producing: 2 Workers, Factory Upgrade" -- what a seat's
+    Infrastructure placed this turn (`tnp.turn.in_production`), the cards
+    it puts into play among it; `None` where it placed nothing. **Its own
+    alone** until Production and Trade."""
+    found = [tokens.units(slug, count) for slug, count in units.items() if count]
+    found += [tokens.thing(slug) for slug in structures]
+    found += [tokens.thing(f"{card}:{facility}") for facility, card in (techs.get("attach") or {}).items()]
+    found += [tokens.card(card) for card in techs.get("build") or []]
+    return f"Currently producing: {', '.join(found)}" if found else None
 
 
 # -- A seat's panel (step 6) ------------------------------------------------------
@@ -235,17 +261,18 @@ def _listed(names: Sequence[str]) -> str:
 def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequence[str] = (),
                      base_only: Sequence[str] = ()) -> tuple[tuple[str, str], ...]:
     """
-    What the Deployment step lets a seat do, as its attack board says it
-    (TNP 2.5, 5.3 to 5.6): a head and its words a line -- the attack
-    spots the seat has and the order March resolves them in, spot C said
-    to open with Command and Control CPU where the seat lacks it; the
-    path a ground unit needs and the air units that need none; a neutral
-    territory against a held one; the defense spots and the base's, with
-    the units that go only there; and the one spot a territory goes into.
+    How deployment works (TNP 2.5, 5.3 to 5.7, 7), a head and its words a
+    line, in the author's own words of 2026-12-22 (edited on the design
+    canvas, for the panel's **Deployment help**): the attack spots the
+    seat has and the order March resolves them in, spot C said to open
+    with Command and Control CPU where the seat lacks it; the path a
+    ground unit needs and the air units that need none; when there is a
+    battle; the defense spots, the stranded units and the base's spot
+    with the units that go only there.
     """
     spots = list(spots)
-    attack = (f"One attack each, on a territory or the other base: pick the spot, its target, then its "
-              f"units. March resolves {', then '.join(f'every {one}' for one in spots)}.")
+    attack = ("One attack each, on a territory or the other base: pick the spot, its target, then its units. "
+              f"March resolves every {spots[0]}, then {', then '.join(f'every {one}' for one in spots[1:])}.")
     if "C" not in spots:
         attack += " Spot C opens once your base has Command and Control CPU."
     guide = [
@@ -254,31 +281,34 @@ def deployment_guide(spots: Sequence[str], defense_spots: int, stranded: Sequenc
          "resolves. A target with no current path can still be reached if an earlier attack takes the "
          "territory between; without a path then, the ground units go back to base. (TNP 5.3)"),
         ("Air units attack anywhere", "with no path needed, but alone they take no territory. (TNP 5.3, 5.5)"),
-        ("Neutral or held", "A neutral territory nobody else attacks is taken by one of your ground units. "
-         "A territory the other seat holds, or one you both attack, is a battle. (TNP 5.5, 5.6)"),
-        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you hold that are "
-         "joined to your base; your units there fight whoever attacks it this turn. The rest go "
-         "undefended. (TNP 2.5)"),
+        ("Battle", "If your forces meet the forces of an opponent in the target territory, there is a battle. "
+         "(TNP 5.5, 5.6)"),
+        (f"Defense 1 to {defense_spots}", f"Defend up to {defense_spots} territories you control that are "
+         "connected to your base. Your units there fight whoever attacks it this turn. (TNP 2.5)"),
     ]
     if stranded:
-        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} keep "
+        guide.append(("Stranded", f"Your units in {_listed([tokens.area(area) for area in stranded])} take up "
                       "a defense spot and cannot be deployed. (TNP 5.7)"))
-    base = "Your base's own spot."
+    base = "A spot for units defending your base."
     if base_only:
-        base += f" {_listed([tokens.unit(slug) for slug in base_only])} units go only here."
+        base += (f" Base defense units ({_listed([tokens.unit(slug) for slug in base_only])}) can only be "
+                 "placed here.")
     guide.append(("Base defense", base + " (TNP 7)"))
-    guide.append(("One spot a territory", "You neither attack a territory from two spots nor attack and "
-                  "defend it. Nobody sees any of your deployment until March. (TNP 2.5, 5.3)"))
     return tuple(guide)
 
 
-def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int],
-                       pool: Mapping[str, int]) -> list[str]:
+def deployment_help(guide: Sequence[tuple[str, str]]) -> str:
+    """**Deployment help**'s message: a title, then a line a head and its
+    words, the head bold."""
+    return "\n".join(["**How deployment works**", *(f"**{head}** {words}" for head, words in guide)])
+
+
+def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapping[str, int]) -> list[str]:
     """
-    A locked seat's plan in words (TNP 5.2, 5.3): what it builds and
-    places, each attack spot's units and target, each defense, and what
-    its Infrastructure costs against the pool -- what its panel says, no
-    prompt being asked of it then. "Nothing yet" where nothing is saved.
+    A locked seat's plan in words (TNP 5.2, 5.3): each attack spot's
+    units and target, each defense, a tech facility it discards, and what
+    its Infrastructure costs -- what its panel says, no prompt being asked
+    of it then, under what it is producing (`producing_line`). "Nothing yet" where nothing is saved.
     """
     plan = plan or {}
     build = plan.get("build") or {}
@@ -289,13 +319,6 @@ def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapp
     if not (build or structures or attacks or defense or any(techs.values())):
         return ["Your plan: nothing yet."]
     lines = ["Your plan:"]
-    lines.append(f"- Build: {units_text(build)}.")
-    if structures:
-        lines.append("- Place: " + ", ".join(tokens.thing(slug) for slug in structures) + ".")
-    for facility, card in (techs.get("attach") or {}).items():
-        lines.append(f"- Attach {tokens.card(card)} to the {tokens.thing(facility)}.")
-    for card in techs.get("build") or []:
-        lines.append(f"- Build the tech facility {tokens.card(card)}.")
     for card in techs.get("discard") or []:
         lines.append(f"- Discard the tech facility {tokens.card(card)}.")
     for spot in spots:
@@ -306,10 +329,7 @@ def plan_summary_lines(plan: Optional[Mapping], spots: Sequence[str], cost: Mapp
             lines.append(f"- Attack {spot}: nothing.")
     for area, units in defense.items():
         lines.append(f"- Defend {tokens.area(area)}: {units_text(units)}.")
-    lines.append(
-        f"- It costs {_cost_words(cost)}; the pool holds "
-        f"{cost_text(Cost(int(pool.get('materials', 0)), int(pool.get('gold', 0))))}."
-    )
+    lines.append(f"- It costs {_cost_words(cost)}.")
     return lines
 
 

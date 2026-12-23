@@ -50,7 +50,7 @@ class TnpCogLoadsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(group)
             self.assertLessEqual(len(group.description), 100)
             self.assertEqual({command.name for command in group.commands},
-                             {"create_game", "resume", "unit", "card", "rules", "concede", "abandon"})
+                             {"create_game", "resume", "show_game", "unit", "card", "rules", "concede", "abandon"})
             for command in group.commands:
                 self.assertLessEqual(len(command.description), 100)
             self.assertIsNotNone(bot.get_cog("Tnp").catalog)

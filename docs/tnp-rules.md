@@ -198,6 +198,12 @@ Vassal module give them; `tnp/data/human_board.json` keeps them.
 - **The Barracks** builds one of its two upgraded units, Stealth or
   Cyborg, not both, until its infrastructure upgrade, which "enables a
   second upgrade" (the author, 2026-11-05).
+- **What a seat has built is open information** (the author,
+  2026-12-18): its finished production facilities and their upgrades,
+  the Command and Control CPU among them, are seen by both seats. What
+  its Infrastructure places stays behind the screen until Production
+  and Trade finishes it (5.2, 5.9), and the advanced game's tech
+  facilities stay behind it (8.4).
 - **At most 8 Smart Mines and Rocket Launchers may be deployed
   together** -- the board's "can only deploy 8 total unupgraded base
   defense units (Rocket + Mines)".
@@ -428,11 +434,15 @@ One phase (the author, 2026-11-05), both seats at once:
 - **Production.** Everything placed in Infrastructure is finished: the
   units join the seat's available units, ready to deploy next turn, and
   the facilities and upgrades are built. Each seat says what it
-  produced and what it paid for it (the author, 2026-12-13): what was
-  placed in Infrastructure stays secret through March, and is shown
-  here. Units queued at a facility a
+  produced, its units by name, and what it paid for it (the author,
+  2026-12-13 and 2026-12-23): what was placed in Infrastructure stays
+  secret through March, and is shown here. Units queued at a facility a
   base card destroyed this turn (6.9) are not produced, and what was
-  paid for them is lost (the author, 2026-11-06).
+  paid for them is lost (the author, 2026-11-06). **Both seats' player
+  boards are then open information**, their available units included,
+  until the next turn's Infrastructure, when the screens go back up
+  (the author, 2026-12-21). The advanced game's hand and tech
+  facilities stay behind the screen (8.1, 8.4).
 - **Trade.** A seat may trade the minerals and gems in its pool for
   materials or gold at the board's conversion rates (the Vassal
   module, the author, 2026-11-05):
@@ -1006,3 +1016,14 @@ One line per change, dated, with where it came from.
   it paid, rather than what it paid at the reveal before March and
   nothing of what for -- 5.9. (The author, in chat: "the summary should
   say what players produced not just how much they spent".)
+- 2026-12-18: What a seat has built -- its finished facilities and
+  upgrades -- is open information, beside the pool; what Infrastructure
+  places is hidden until Production and Trade, and tech facilities stay
+  behind the screen -- 2.4. (The author, in chat, on PR #745.)
+- 2026-12-21: Once Production has finished what was placed, both seats'
+  player boards, their available units included, are open information
+  until the next Infrastructure -- 5.9. (The author, in chat.)
+- 2026-12-23: The units a seat produced are named at Production, beside
+  its structures and what it paid -- 5.9. They are open information by
+  then: production is committed before March is resolved, and said after
+  it. (The author, in chat, on PR #743.)

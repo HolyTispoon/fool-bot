@@ -547,22 +547,51 @@ panel's options both ask. A base card's hits may destroy it like any
 upgrade (TNP 6.9, the author, 2026-11-06), and since it is no
 facility's it never holds a facility standing (`battle.destroyable`).
 
-**The board** follows the canvas the author saw (the Human base board):
-the seat's colour as the header with the available pool beside it,
-which is open information (TNP 2.2); the four facilities as columns,
-each with its current production cap (the upgraded one once its
-infrastructure upgrade is built), what it is producing, and whether it
-is built, being built or what it costs; its units, then each unit
-upgrade with the units it unlocks; and its infrastructure upgrade in a
-dashed box with the sheet's own text. Under the columns, a row for each
-base upgrade with its chip. A unit card carries board v4's
-type colour (infantry green, armored red, air blue), its cost, its three
-ratings as `Rating.shown` -- 3+, 6+, 12, X -- over the rating's name,
-initiative, traits as `formatting.TRAIT_NAMES` spells them, and supply
-left. A unit its seat cannot build yet, its facility or upgrade not
-finished, is faded rather than hidden, as the printed board shows every
-unit. The footer is the d12's numbers, the limits and the conversion
-rates, normal and emergency, each read from `human_board.json`.
+**The board is laid out for Discord** (`render_board`; the author,
+2026-12-21, choosing "B, four bays" of four drafts on a canvas, and the labels from the
+author's comments there). Board
+v4's arrangement -- four columns, a card a unit, a footer of tables --
+stays the print-and-play board, which is `tnpkit/boards.py`'s own
+drawing; on Discord its words were too small and most of it was the
+same every turn. So:
+
+- **Four bays, two by two**, Barracks and Factory over Base Defenses and
+  Airport, each facility in the same place all game, a solid border once
+  built and a dashed one until then. A bay not built says what it costs,
+  or which facility it requires first.
+- **The production cap is boxes** beside the facility's name, after a
+  small "prod", filled as units are placed on it.
+- **A unit is a row**: how many are in production this turn, "+2" in a
+  square outlined in its type's colour (infantry green, armored red, air
+  blue) and empty for none, its name, its cost, and its
+  three ratings as `Rating.shown` -- 3+, 6+, 12, X -- coloured by rating
+  under one heading a bay, "vs." over Inf, Arm and Air. **Every unit
+  shows all of it, whether or not its seat can build it** (the author,
+  2026-12-21), since what an upgrade or a facility would open is what
+  the plan weighs: one it cannot is named in grey, its square dashed where
+  a unit it can build has a full line, and one waiting on its
+  upgrade alone carries the upgrade's chip under its traits.
+- **Its traits are the line under its name** (the author, 2026-12-21),
+  in the rules' own names, wrapped between traits and never inside one.
+  A trait every unit of a facility has is said once under the heading --
+  "Every unit: Base Defense".
+- **The Command and Control CPU is one pill** -- its name, what it does
+  and its cost, or Under construction, or Built (the author, 2026-12-21: a cost at
+  the board's far edge did not read as its own).
+- **The available units are counted at the foot** (the author,
+  2026-12-21): `SeatState.available`, the units at the base ready to
+  deploy (TNP 2.3), in filled squares, and beside the heading how many
+  the seat has wherever they are (`turn.owned`, less what is placed this
+  turn). The bays counted those too until the author (2026-12-21) found
+  the same number twice: a bay counts only what is in production, in an
+  outlined square because it is not finished.
+- **A structure bought this turn is "Under construction"** until
+  Production and Trade finishes it (TNP 5.2; the author, 2026-12-21, in
+  place of "Placed"), in amber.
+- **Left out**, because it never changes and is said where it is
+  needed: initiative and the full unit text (`/tnp unit`), the d12's
+  numbers, the advanced game's limits, supply left (the panel refuses
+  past it), and the conversion rates, which the trade panel words.
 
 **The battle** is the line as columns: the attacker's row above the
 middle line and the defender's below (the author, 2026-11-06), each
@@ -581,7 +610,8 @@ each seat's edge.
 renders: "a lot of the writing is too small", and an off-white is made
 white). Discord shows a picture at a third of its width or less until
 it is opened, so no word is drawn smaller than `render.SMALLEST`
-(16 pixels) on a picture 1,600 to 1,700 wide, and the map's marks --
+(16 pixels) on a picture 1,600 to 1,700 wide -- on the board, 2,200
+wide, none smaller than `BOARD_SMALL`, 44 -- and the map's marks --
 its numbers, tokens, Stranded tokens and pile discs -- are larger
 still: a resource token is a 56-pixel pill, one a row, since two side by
 side do not fit territories 4 and 5 at that size (the author,
@@ -593,10 +623,6 @@ held territory its seat's tint. No beige or cream is left.
 **No unit art** (the author, 2026-11-06, answering decision 6's open
 offer): the board and the battle name a unit and colour it by its type,
 and the Drive's unit pictures are not imported.
-
-**The board's footer keeps the advanced game's limits** (the author,
-2026-11-06) -- one building tech a facility, two tech facilities --
-marked as the advanced game's, because board v4 prints them.
 
 **Fonts** are D12 Ball's Roboto Slab, read by absolute path from
 `d12ball/fonts/` and never copied.
@@ -673,8 +699,9 @@ rollover match -- and from the Codex bot's.
   the turn and the phase, and in a phase both seats answer at once,
   each seat "is planning", "has locked in", or, in the trade, "has
   nothing to trade". Who is asked is read off `pending_prompts`, the one
-  reading, and nothing of a plan is read at all. **My board**
-  (`TableView`, persistent) is its one button. Since step 6 it is
+  reading, and nothing of a plan is read at all. **My board** and
+  **Units seen** (`TableView`, persistent; below, "In the open") are its
+  buttons, and the map carries each seat's open information. Since step 6 it is
   edited through `BoardRefresher`'s gate (below, "The turn on Discord").
 - **The seat tokens are rendered at the door** (`cogs/tnp_helpers.py`,
   `TnpTokens`): `{seat:blue}` is "**Blue** (Alice)", the seat and its
@@ -698,6 +725,52 @@ rollover match -- and from the Codex bot's.
 finds this cog by name and calls `open_lobby`, so it opens a lobby where
 Codex's button can only name a command.
 
+### In the open, units seen, and `/tnp show_game`
+
+The author, 2026-12-18: the board "should show all the public
+information about the units each player has", read as **what is public
+now, with no rule changed**, and "a button to show all units seen so
+far".
+
+- **In the open** is a band on the table's map under its legend, a
+  card a seat (`MapBrief.seats`, `SeatInfo`, built by `seat_infos`): its
+  pool -- open information before Infrastructure (TNP 2.2), and every
+  spend and trade after it is narrated; in the advanced game materials
+  and gold alone, since the minerals are the hand's cards (TNP 8.1) --
+  the tokens it has harvested of the 49 that win (TNP 1.3), **what it
+  has built** -- its finished facilities and upgrades, open information
+  since the author's answer on PR #745 (2026-12-18, TNP 2.4) -- and the
+  units March has shown of it this turn (`tnp.turn.shown_this_turn`).
+  Nothing of a plan, a queue, a tech facility (TNP 8.4) or the units at
+  the base: those stay behind the screen (TNP 1.2, 5.3). The built list
+  is the seat's `built` as it stands, so a facility Infrastructure
+  placed shows only once Production and Trade has finished it, and a
+  card is as tall as its wrapped rows need. `render_attack` draws the
+  same brief and ignores the band.
+- **Units seen** (`TableView`, anyone's, answered privately) is the
+  game's record of what it has shown of each seat, unit by unit: the
+  most of that unit March showed in one turn, that turn, and how many
+  battles have killed (`MatchState.seen`, read by `tnp.turn.units_seen`
+  with this turn's March folded in). A record of what was shown, never
+  a reckoning of what a seat holds now: a player draws that conclusion.
+  "The most in one turn" rather than every showing added, because the
+  counters are interchangeable and the same units are shown turn after
+  turn; within one March, at each area the most of a unit any pile
+  there showed counts once, since an attack's survivors stay in its
+  defense spot and a later battle there shows them again. Losses come
+  from the battle itself (`BattleState.lost`, `outcome["lost"]`, as the
+  losses come off), not from the revealed piles, so an emergency base
+  defense's dead count too. The record starts with this change: a game
+  already being played has seen nothing before it.
+- **`/tnp show_game`**, in the game's channel, anyone's: the map, the
+  table's lines and the table's two buttons, posted for everybody by
+  default (the author, 2026-12-18) and ephemeral with `public` off.
+  The interaction's own response, so it spends nothing from the
+  channel's bucket. **A public one becomes the table** (the author,
+  2026-12-21: "every time that the bot posts the map, this latest
+  message should be the 'table'"); an ephemeral one, which the channel
+  cannot edit, is a look at that moment.
+
 ## Hidden information on Discord
 
 A seat's queue and deployment are its own until the phase reveals them
@@ -718,6 +791,13 @@ hidden, and what is hidden is ephemeral, to its seat's player alone.**
   of it is read off `PendingPrompt.options`; the cog computes none of
   it. A watcher is told the boards are the players'. Step 6 put the
   controls on the panel (below).
+- **A board is public at one moment, Production** (TNP 5.9; the author,
+  2026-12-21: "at that point the information is public. The screens go
+  down again for" the next round). `production_boards` is the one
+  reading of it: both seats' briefs while the match is in Trade and no
+  trade is saved, `()` at any other time, so no other post can carry
+  one. In the advanced game its pool is materials and gold, since the
+  minerals are the hand's cards (TNP 8.1), and the board draws no tech.
 - **Where it was checked**: the table's text is `table_lines`, which
   reads `locked` and the asked seats and no plan
   (`test_nothing_of_a_plan_reaches_the_channel` saves a plan and reads
@@ -743,9 +823,22 @@ controls are `cogs/tnp_views/panel.py`'s, one view a turn prompt kind
 2026-11-06, replacing step 6's menus), but for the one list too long for
 a row of five: an attack's target, or a defense spot's territory, a menu
 that puts the territories a ground unit has a path to now first and
-marks the rest "No current path". A count is a row of its own -- what it
-reads, **−1**, **+1**, all of it, **0** -- and a row too long for five
-buttons pages with a **▶**.
+marks the rest "No current path". **A unit to build is one button, each
+press one more** (the author, 2026-12-18: "the 'worker' button should
+just add workers and there should be a clear plan button to reset"):
+it reads the count planned, greys at the most its supply and facility
+allow, the model refuses what the pool or the cap cannot take, and
+**Clear Infrastructure** is the reset -- the −1/+1 row under a picked
+unit cost a click to pick and a click to count, for the one direction
+that is nearly always wanted. **A unit to deploy is the same** (the
+author, 2026-12-22: "when you press a worker button, it adds 1 worker
+to the space currently deployed"): a button a unit at the base, reading
+how many are in the spot shown and how many are left, greyed when none
+is left, and **Clear** beside them empties that one spot -- its units
+back to the base, its territory kept on the panel -- where **Clear
+Deployment** on the top row empties every spot. A row too long for five
+buttons pages with a **▶**, the spot's **Change territory…** and
+**Clear** on every page.
 
 **The plan is two steps, each with its own picture** (the author,
 2026-11-06: "a clear separation between infrastructure and
@@ -770,21 +863,29 @@ with the seat by its colour and no player's name, since the reader is
 that player (the author, 2026-12-12): the picture shows the plan and the
 buttons what may be built, placed and deployed, so the plan, the offer
 and the step's hints written out again were a wall of text over them.
-**The attack board says how deployment works**, under the units at
-the base (the author, 2026-12-12: "instructions guiding what can be
-done in deployment", and "on the board not in the discord message"):
-the seat's attack spots and the order March resolves them in -- spot C
-said to open with Command and Control CPU where the seat lacks it --
-the path a ground unit needs and the air units that need none, a
-neutral territory against a held one, the defense spots, a stranded
-territory's where there is one, the base's with the units that go only
-there, and the one spot a territory goes into, each citing its
-section. The words are the model's (`tnp.formatting.deployment_guide`,
-a head and its words a line, tokens intact), carried on
-`DeploymentBrief.guide` from what `deployment_brief` already reads, and
-`render_deployment` draws them, a territory as the board above names
-one. On the picture rather than the panel, so the panel stays two
-lines and the guide sits beside the spots it explains. The advanced game's hand is still said
+**The attack board is drawn for Discord, as the player board is**
+(the author, 2026-12-22, draft A of three on the design canvas: "the
+previous version with the longer text should be the print and play
+version", and the bot's remade "to make it easier to see in discord"):
+2200 wide, the player board's width, with its seat-coloured bar and
+every word at least `BOARD_SMALL`; the attack spots in a row --
+spot C drawn locked, "Needs Command and Control CPU", until the base
+has it -- over defense spots 1 to 3 and the base's; each spot a card
+with its badge as the map marks a pile (the base's the seat's shield),
+its territory large, a chip for who holds an attack's target, a
+stranded territory and an attack with no path now, and a line a unit
+counted in a square of its type's colour; under them what is at the
+base, and what is queued in dashed squares, as the player board counts
+what is in production. **The guide is no longer drawn**: Discord shows
+the picture at about a quarter, where the long text could not be read,
+and the print-and-play deployment board (`tnpkit/boards.py`) carries
+its own. **Deployment help**, a button on the Deployment step's first row,
+sends it to the clicker alone and leaves the panel as it is (the
+author, 2026-12-22): `tnp.formatting.deployment_guide` off the plan's
+options -- its spots, defense spots, stranded territories and base-only
+units -- in the author's own words, edited on the design canvas the
+same day, citations kept, and `deployment_help` its message.
+`DeploymentBrief.guide` still carries it for a picture that wants it. The advanced game's hand is still said
 (`cards_lines`), no picture showing it. A trade's words are `tnp.formatting`'s `trade_lines`, off
 its options: the saved trade and what it gains (`TradeOptions.gains`).
 `PlanOptions.cost` stays on the options, which no Discord word reads
@@ -792,17 +893,18 @@ now. **Once a seat has locked in, its
 panel still says what it chose** -- "You have locked in your production
 and deployment choices. The game awaits the other player." and the
 plan in words, from the saved plan with no prompt asked
-(`plan_summary_lines`, `Tnp.locked_plan_lines`) -- and **what a
-facility is producing is placed on it, as the table places a unit's
-counter on its structure**: in the facility's own column, "Placed here
-this turn", a stack of counters for each unit queued there -- the seat's
-colour round it, its type's stripe, the name on the top one, fanned with
-the count on it -- and under them each of its upgrades placed
-(`render._producing_band`, `_counter`, off `BoardBrief.queued_units` and
-`queued`), in place of the "Producing n" chip. The chip and the cards'
-small "queued" marks did not say what was produced; a band under the
-header, then a band in each column, were tried first and the counters
-chosen (the author, 2026-11-26). **Three defense spots and one card a
+(`plan_summary_lines`, `Tnp.locked_plan_lines`) -- under **both its
+boards, its player board and its attack board** as the plan left them,
+until the reveal (`Tnp.panel_files`; the author, 2026-12-22): the panel
+is ephemeral, so the deployment it shows is the seat's own eyes alone,
+and two pictures on one message is the one place the cramped grid is
+taken, since the panel has no second message to put one on -- and **what a
+facility is producing is on its units' own rows**: "+2" in the unit's
+square (`render._production_square`, off `BoardBrief.queued_units`), and
+"Under construction" where an upgrade is placed. Stacks of the units'
+counters at the head of the bay (the author, 2026-11-26) said it until
+the squares did, and were taken off as the same number twice (the
+author, 2026-12-21). **Three defense spots and one card a
 territory** (TNP 2.5, the author, 2026-11-06) are the model's:
 `check_plan` refuses a fourth territory defended and a territory in two
 spots, and `PlanOptions.cards` says where each territory's card is, so
@@ -839,8 +941,22 @@ row a kind and **Take**.
   the pile being changed (`panel_picture_key`, kept as
   `PanelState.drawn`); a click that changes none of these, a unit picked,
   edits the words alone. The player board's pool is the pool less what
-  the plan's Infrastructure costs (`board_brief`), so it goes down as the
-  plan grows. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
+  the plan's Infrastructure costs, so it goes down as the plan grows,
+  and the panel's words say the same, always as "Current pool" and in
+  materials and gold alone, the two a plan spends (the author,
+  2026-12-21: never "Pool after your plan"), both
+  read off `tnp.turn.pool_after_plan`, the one reading, at the seat's
+  discounted unit costs as `reveal` pays them. Nothing is paid before
+  both seats lock in (TNP 5.2); a panel with no plan, or after March
+  begins, says the pool as it stands. Under it is what the seat is
+  producing, briefly -- "Currently producing: 2 Workers, Factory
+  Upgrade" -- off `tnp.turn.in_production`, the reading the board's
+  squares share, and no line where nothing is placed. **The amounts are
+  emoji**, `{material:3}` and `{gold:0}` drawn by `TnpTokens` as
+  `tnp_material` and `tnp_gold`: the board's own marks, drawn by
+  `scripts/render_tnp_emoji.py` into `tnp/images/emoji/` and uploaded by
+  hand to fool-bot's application; until then a nut and bolt and a coin
+  stand in. A panel answers clicks for an hour (`PANEL_TIMEOUT`,
   Codex's), and is not persistent: after that, or a restart, **My
   board** opens a fresh one over what is saved. Nothing is lost by it.
 - **Only the seat's player may click it** -- both seats', in a test game.
@@ -857,7 +973,7 @@ it, and a link is a second request after every upload. The table's
 first post is handed to the gate (`posted`), so the gate's first edit
 skips what is already up.
 
-**March, an attack spot a message.** The second lock-in runs the whole
+**March, an attack a message.** The second lock-in runs the whole
 turn the bot owes -- the reveal, every attack, Production, and where no
 seat has a token to trade, the trades and Cleanup -- in one call, so
 the service has to say where one attack spot ends and the next begins
@@ -876,15 +992,37 @@ taken the revealed piles off it.
   back the map's brief, public by construction), then runs on. An
   answer whose lines name a part is a group of its own, never the
   lead-in to the next part's.
-- **The cog posts one message an attack spot** (`messages_for`): the
-  groups of one part together, with **a picture for each attack in it**
-  (`tnp.render.render_attack`, below), then one message for the rest -- March's end, Production,
-  the trades, Cleanup -- without a picture, the table carrying the map.
+- **The cog posts one message an attack** (`plan_posts`): the groups
+  of one part and one area together, with **that attack's picture
+  alone** (`tnp.render.render_attack`, below), **one picture a
+  message** (the author, 2026-12-18: "discord doesn't do a good job of
+  displaying images. so each march resolution should be posted
+  separately with its own image" -- several files on one message are
+  shown as a cramped grid). Until then a spot was one message carrying
+  every attack's picture and both deployment boards; the price of the
+  change is a send an attack and one a spot rather than one a spot,
+  which the channel's bucket absorbs as a few seconds' wait on a busy
+  March, never a failure. Then one message for the rest -- March's end, Production,
+  the trades, Cleanup. **Where that message opens the next turn it
+  carries the map** (the author, 2026-12-18: "post a map after trading
+  and production and before the next round's infrastructure") **and is
+  the table from then on** (`open_table`; the author, 2026-12-21): the
+  lines that ended the last turn, the table's words, who is asked, the
+  map and the table's buttons, in the one send. `adopt_table` moves
+  `table_message_id` to it and drops the old table's pending write, so
+  each turn's table stays in the channel as that turn left it, less
+  whatever the gate had not yet written; its buttons still answer. The
+  lines are kept on the record (`TnpGame.table_post`), because an edit
+  replaces the whole text and the trades would go with it; the ask is
+  shown only while that turn's plans are being made.
   The reveal's lines lead into the first spot's. A message ends on what
   is asked now: a seat's March question with its ask, or both seats'
-  plans or trades, and where they are answered -- **My board** on the
-  table, linked by the table's message link (no request: the link is
-  built from its ids).
+  plans or trades, and "Open **My board** to take your turn", with
+  **My board** under that message itself (`MyBoardView`; the author,
+  2026-12-21) rather than a link to the table. The button is the
+  table's by its custom id and opens the seat's panel as it is when
+  pressed, so an older message's never goes stale; the startup sweep
+  arms it by custom id alone, for every message that carries it.
   **Whoever is asked is pinged there** (the author, 2026-11-06, on
   PR #712): their mention on that last message, each person once, with
   `allowed_mentions` naming them alone; nothing else TNP posts pings
@@ -921,12 +1059,15 @@ taken the revealed piles off it.
   small: the count, the name, the unit type's stripe. `scripts/render_tnp_sample.py`
   draws two (`attack-A-2.png`, one pile; `attack-B-9.png`, a defense
   and an attack).
-- **Both deployment boards go under each spot's message** (the author,
+- **Both deployment boards go on a message of their own after each
+  spot's attacks** ("Both deployment boards in attack A."; the author,
   2026-11-06: "a public view of the board during the march phase to see
   how many piles are there"): `render_spots` over `spots_brief`, kept
-  where the run stopped (`Picture.spots`) as the spot left it, after
-  that spot's attack pictures, in the same send. A row a seat, a box a
-  spot: a pile face down in its seat's colour, with nothing of what is
+  where the run stopped (`Picture.spots`) as the spot left it. Where
+  March stops on a question inside a spot, the question and its ping
+  stay on the attack's message, and the boards follow it unpinging. Each seat's spots in its
+  own attack board's two rows and cards (draft A, 2026-12-22), under a
+  bar of ink: a pile face down in its seat's colour, with nothing of what is
   in it or where its card sends it; a pile March has shown, with its
   territory and what was revealed; an empty spot dashed. An attack
   spot's pile that resolved unrevealed has left its spot -- home, or
@@ -937,6 +1078,17 @@ taken the revealed piles off it.
   and nothing of the units. The
   public boards are drawn in March alone; before it nothing of a
   deployment is public, not even which spots are filled.
+- **Both seats' player boards go up after Production**, a message each
+  ("Blue's base after Production."; the author, 2026-12-21), one
+  picture a message like March's. The run stops at `PRODUCE` (`STOPS`)
+  and the briefs are kept there (`Picture.boards`), because where no
+  seat has a token to trade the same call goes on through Cleanup into
+  the next turn. They follow the message with March's end and
+  Production, which keeps the ask and its ping, and come before the
+  post that opens the next turn. **Available units** there are the ones
+  at the base (TNP 2.3): units still in a spot come home at Cleanup, and
+  the heading counts them ("9 of the 13 you have"). The bays' squares are
+  empty, since the queues are finished.
 - **A battle met in March** posts its opening lines on its spot's
   message, and the battle its own message after it (below).
 
@@ -944,13 +1096,15 @@ taken the revealed piles off it.
 measured by `test_a_whole_turn_from_infrastructure_to_cleanup` over
 `tests/codex_cog_fakes.py`'s channel, from the first plan click to turn
 2, for a turn with two neutral conquests -- one asking which unit is
-revealed -- a harvest each and both seats trading: **ten**, five sends
-and five table edits. Blue's lock-in: one edit (the text). Green's: the
-reveal and attack A's opening, with its map, a send, and the table, an
-edit. Blue's conquest: attack A's rest and B's, each a send with its
-map, March's end and Production a send, and the table an edit. Blue's
-trade: one edit. Green's: the trades, Cleanup and turn 2 a send, and
-the table an edit. Every plan click, every panel and every **My board**
+revealed -- a harvest each and both seats trading: **fifteen**, eleven
+sends and four table edits. Blue's lock-in: one edit (the text). Green's:
+the reveal and area 14's attack, with its picture, a send, the
+deployment boards a send, and the table, an edit. Blue's conquest: area
+14's rest, area 15's and area 13's, each a send with its picture, the
+deployment boards after A and after B a send each, March's end and
+Production a send, each seat's board a send, and the table an edit. Blue's
+trade: one edit. Green's: the trades, Cleanup and turn 2 a send, which is
+the new table. Every plan click, every panel and every **My board**
 is an interaction's own route and spends none of it. With the gate's
 real six-second window, edits inside one window collapse into one
 trailing write, so the count is at most this.

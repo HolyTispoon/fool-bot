@@ -103,6 +103,12 @@ class TnpGame:
     #: The frontend's, like the message ids above, and `None` between
     #: battles.
     battle_post: Optional[dict] = None
+    #: What the table says beside its own words, where a turn's post
+    #: opened it: `{"turn", "lines", "closing"}` -- the lines that ended
+    #: the last turn, and who is asked to take this one, tokens
+    #: unrendered. The frontend's, kept so an edit of the table loses
+    #: neither; `None` for a table posted with its own words alone.
+    table_post: Optional[dict] = None
     #: A finished game's rematch, once opened, so a second press of
     #: **Rematch** finds it; and the game a rematch was opened from.
     rematch_game_id: Optional[str] = None
@@ -257,6 +263,7 @@ GAME_SAVED_FIELDS: tuple[SavedField, ...] = (
     SavedField("message_id"),
     SavedField("table_message_id"),
     SavedField("battle_post"),
+    SavedField("table_post"),
     SavedField("rematch_game_id"),
     SavedField("rematch_of"),
     SavedField("venue", default="channel", read=_venue_in),

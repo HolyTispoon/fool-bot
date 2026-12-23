@@ -13,7 +13,9 @@ it is handed and decides nothing:
   reveals that pile (TNP 5.3, the author's answer to question 12).
 - `BoardBrief` is one seat's own player board, its queue included,
   which is that seat's alone until Production and Trade (TNP 5.2): the
-  frontend shows it to that seat and nobody else.
+  frontend shows it to that seat and nobody else. **Production's boards
+  are the exception** (`production_boards`): both seats', to everybody,
+  once everything placed is finished (TNP 5.9).
 
 The battle needs no brief: it is a saved state of its own
 (`tnp.battle.BattleState`), already one picture's worth, and public.
@@ -58,6 +60,28 @@ class Pile:
 
 
 @dataclass(frozen=True)
+class SeatInfo:
+    """What everybody may know of one seat, beside the map: its pool --
+    open information before Infrastructure (TNP 2.2), and whose spending
+    and trades the narration says -- the tokens it has taken off the map
+    (TNP 1.3), the units March has shown of it this turn, and what it has
+    built (TNP 2.4)."""
+
+    seat: str
+    #: The pool by `POOL` key; in the advanced game materials and gold
+    #: alone, the minerals being the cards in the seat's hand (TNP 8.1).
+    pool: Mapping[str, int] = field(default_factory=dict)
+    harvested: int = 0
+    #: The seat's units March has shown this turn, by unit
+    #: (`tnp.turn.shown_this_turn`).
+    shown: Mapping[str, int] = field(default_factory=dict)
+    #: Its finished facilities and upgrades, by slug -- open information
+    #: (TNP 2.4); never what this turn's Infrastructure placed, nor a
+    #: tech facility (TNP 8.4).
+    built: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class MapBrief:
     """The map as everybody may see it."""
 
@@ -70,6 +94,9 @@ class MapBrief:
     stranded: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: The piles March has revealed so far, in the order it revealed them.
     revealed: tuple[Pile, ...] = ()
+    #: Each seat's open information, for the table (`SeatInfo`); none
+    #: for a picture that is the map alone.
+    seats: tuple[SeatInfo, ...] = ()
     #: A line under the title -- the turn and the phase -- worded by the
     #: model; empty for none.
     caption: str = ""
@@ -89,19 +116,31 @@ class BoardBrief:
     queued: frozenset[str] = frozenset()
     #: The units placed this Infrastructure, by slug.
     queued_units: Mapping[str, int] = field(default_factory=dict)
-    #: How many more of each unit the seat may have (TNP 2.3).
-    supply_left: Mapping[str, int] = field(default_factory=dict)
+    #: The units the seat has, wherever they are, those placed this turn
+    #: apart (`tnp.turn.owned`, TNP 2.3).
+    have: Mapping[str, int] = field(default_factory=dict)
+    #: The units available: at its base, ready to deploy (TNP 2.3).
+    available: Mapping[str, int] = field(default_factory=dict)
     caption: str = ""
 
 
 def opening_map(catalog: Catalog) -> MapBrief:
-    """The map at setup: every territory neutral, with its tokens
-    (TNP 3)."""
+    """The map at setup: every territory neutral, with its tokens, and
+    each seat's opening pool beside it (TNP 3) -- the basic game's."""
+    from tnp.battle import SEATS
+
+    pool = {key: int(catalog.board["starting"]["pool"].get(key, 0)) for key in POOL}
     return MapBrief(
         resources={
             slug: {key: int(area.resources.get(key, 0)) for key in RESOURCES}
             for slug, area in catalog.areas.items() if not area.is_base
         },
+        seats=tuple(
+            SeatInfo(seat=seat, pool=dict(pool), built=tuple(
+                slug for slug, facility in catalog.facilities.items() if facility.built_at_start
+            ))
+            for seat in SEATS
+        ),
     )
 
 
@@ -115,9 +154,8 @@ def opening_board(catalog: Catalog, seat: str) -> BoardBrief:
         seat=seat,
         pool=pool,
         built=frozenset(slug for slug, facility in catalog.facilities.items() if facility.built_at_start),
-        supply_left={
-            slug: unit.supply - int(units.get(slug, 0)) for slug, unit in catalog.units.items()
-        },
+        have={slug: int(count) for slug, count in units.items()},
+        available={slug: int(count) for slug, count in units.items()},
     )
 
 
@@ -141,7 +179,29 @@ def map_brief(match: "MatchState", caption: str = "") -> MapBrief:
         revealed=tuple(
             Pile(one["seat"], one["area"], one["spot"], dict(one["units"])) for one in match.revealed
         ),
+        seats=seat_infos(match),
         caption=caption,
+    )
+
+
+def seat_infos(match: "MatchState") -> tuple[SeatInfo, ...]:
+    """Each seat's open information (`SeatInfo`): read off its pool, its
+    harvest, `MatchState.revealed` and what it has finished building,
+    never its plan, queue, tech facilities or units at the base."""
+    from tnp.battle import SEATS
+    from tnp.turn import shown_this_turn
+
+    shown = shown_this_turn(match)
+    keys = ("materials", "gold") if match.advanced else POOL
+    return tuple(
+        SeatInfo(
+            seat=seat,
+            pool={key: int(match.seat(seat).pool.get(key, 0)) for key in keys},
+            harvested=int(match.seat(seat).harvested),
+            shown=dict(shown.get(seat, {})),
+            built=tuple(match.seat(seat).built),
+        )
+        for seat in SEATS if seat in match.seats
     )
 
 
@@ -150,35 +210,52 @@ def board_brief(engine: "RulesEngine", match: "MatchState", seat: str, caption: 
     A seat's own board -- **that seat's alone** (TNP 5.2): its pool, what
     is built, and its queue -- in Infrastructure and Deployment the queue
     its saved plan holds and the pool less what that costs, after it what
-    was paid for -- with the supply left.
+    was paid for -- with the units it has and those available to deploy.
     """
-    from tnp.components import PLAN
-    from tnp.turn import supply_room
-
-    from tnp.turn import normal_plan, plan_cost
+    from tnp.turn import in_production, owned, pool_after_plan
 
     state = match.seat(seat)
-    queued_units = dict(state.queued_units)
-    queued = set(state.queued)
-    pool = {key: int(state.pool.get(key, 0)) for key in POOL}
-    if match.phase == PLAN and state.plan:
-        queued_units = dict(state.plan.get("build", {}))
-        queued = set(state.plan.get("structures", []))
-        # What the plan's Infrastructure would leave: the pool the board
-        # shows goes down as the plan is changed (the author, 2026-11-06).
-        cost = plan_cost(engine, normal_plan(state.plan))
-        pool["materials"] -= cost.materials
-        pool["gold"] -= cost.gold
-    room = supply_room(engine, match, seat)
+    queued_units, queued, _ = in_production(match, seat)
+    # What the plan's Infrastructure would leave: the pool the board
+    # shows goes down as the plan is changed (the author, 2026-11-06).
+    after = pool_after_plan(engine, match, seat)
+    pool = {key: int(after.get(key, 0)) for key in POOL}
+    # What is placed is shown on its facility, never counted as had.
+    placed = state.queued_units
+    have = {slug: count - int(placed.get(slug, 0)) for slug, count in owned(match, seat).items()}
     return BoardBrief(
         seat=seat,
         pool=pool,
         built=frozenset(state.built),
         queued=frozenset(queued),
         queued_units=queued_units,
-        supply_left={slug: room[slug] - queued_units.get(slug, 0) for slug in room},
+        have={slug: count for slug, count in have.items() if count > 0},
+        available={slug: int(count) for slug, count in state.available.items() if count},
         caption=caption,
     )
+
+
+def production_boards(engine: "RulesEngine", match: "MatchState",
+                      caption: str = "") -> tuple[BoardBrief, ...]:
+    """
+    **Both seats' boards as Production leaves them, for everybody** (TNP
+    5.9; the author, 2026-12-21): what is built, the units each seat has
+    and those available. Only while the match is in Trade, before a seat
+    has saved one -- the queues are finished and no plan is on the match
+    -- and `()` at any other moment, when a board is its seat's alone.
+    In the advanced game the minerals are the hand's cards (TNP 8.1), so
+    the pool is materials and gold, as `seat_infos` has it.
+    """
+    from dataclasses import replace
+
+    from tnp.battle import SEATS
+    from tnp.components import TRADE
+
+    if match.phase != TRADE or any(match.seat(seat).plan for seat in SEATS):
+        return ()
+    keys = ("materials", "gold") if match.advanced else POOL
+    boards = (board_brief(engine, match, seat, caption) for seat in SEATS)
+    return tuple(replace(one, pool={key: one.pool[key] for key in keys}) for one in boards)
 
 
 # -- Deployment (TNP 2.5, 5.3) ---------------------------------------------------------

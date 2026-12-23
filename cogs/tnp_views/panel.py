@@ -23,7 +23,7 @@ and locked in by **Lock in** (`lock`), so a restart keeps it and the
 model refuses what the rules do not allow -- the panel shows the
 refusal and keeps what was saved. What a panel holds itself is only
 which step and pile are being changed and a choice not yet an answer
-(the unit a count is for, a spot's territory before any unit is in it,
+(the unit a deployment count is for, a spot's territory before any unit is in it,
 a harvest's tokens before **Take**).
 
 Not persistent: a panel answers clicks for `PANEL_TIMEOUT`, and after
@@ -40,7 +40,7 @@ from typing import Callable, Mapping, Optional
 import discord
 
 from cogs.tnp_views.base import SafeView, send_ephemeral
-from tnp.formatting import TOKEN_WORDS
+from tnp.formatting import TOKEN_WORDS, deployment_guide, deployment_help
 from tnp.prompts import Action, PendingPrompt, PromptKind
 from tnp.turn import area_order, base_of
 
@@ -69,7 +69,7 @@ class PanelState:
 
     #: The plan's step being changed: `INFRASTRUCTURE` or `DEPLOYMENT`.
     step: str = INFRASTRUCTURE
-    #: The unit a count is for: one to build, or one to deploy.
+    #: The unit a deployment count is for.
     unit: Optional[str] = None
     #: The pile being changed in Deployment: an attack spot's letter,
     #: "base", "d:<area>" for a defended territory, or `NEW_DEFENSE`.
@@ -186,16 +186,19 @@ class PanelView(SafeView):
         """A word on a row, as a button nobody can press."""
         self.button(text, discord.ButtonStyle.secondary, self.on_nothing, row=row, disabled=True)
 
-    def buttons(self, choices: list[Choice], rows: tuple[int, ...], key: str) -> None:
+    def buttons(self, choices: list[Choice], rows: tuple[int, ...], key: str, *,
+                fixed: tuple = ()) -> None:
         """`choices` across `rows`, a page at a time where they do not
-        fit, the last place a **▶** to the next page."""
-        room = ROW_BUTTONS * len(rows)
+        fit, the last place a **▶** to the next page; `fixed` after them
+        on every page."""
+        room = ROW_BUTTONS * len(rows) - len(fixed)
         pages, shown = 1, choices
         if len(choices) > room:
             per = room - 1
             pages = -(-len(choices) // per)
             page = self.state.page(key) % pages
             shown = choices[page * per:(page + 1) * per]
+        shown = [*shown, *fixed]
         for index, one in enumerate(shown):
             self.button(one.label, one.style, one.callback, row=rows[index // ROW_BUTTONS],
                         choice=one.choice, disabled=one.disabled)
@@ -244,11 +247,11 @@ class PanelView(SafeView):
 class PlanPanelView(PanelView):
     """
     The plan (TNP 5.2, 5.3), in two steps. **① Infrastructure**: a button
-    a unit to build and a row for its count, a button a facility or
+    a unit to build, each press one more, a button a facility or
     upgrade to place or take back. **② Deployment**: a button a pile --
     each attack spot, the base's, the three defense spots -- its
-    territory from a menu, a button a unit at the base and a row for its
-    count. **Clear** empties the step shown; **Lock in plan** locks the
+    territory from a menu, a button a unit at the base, each press one
+    more in the pile shown, and **Clear** that pile. **Clear** empties the step shown; **Lock in plan** locks the
     whole plan, asking once more where a step is empty. Every change
     saves the whole plan.
     """
@@ -326,24 +329,25 @@ class PlanPanelView(PanelView):
     # -- ① Infrastructure ------------------------------------------------
 
     def infrastructure(self) -> None:
+        """A button a unit the board builds now, **each press one more**
+        (the author, 2026-12-18: "the 'worker' button should just add
+        workers"), greyed at the most its supply and facility allow, and
+        a button a facility or upgrade to place or take back. **Clear
+        Infrastructure** is how a count goes back down: it empties the
+        step."""
         build = list(self.options.build)
         if build:
-            chosen = self.state.unit if self.state.unit in {one.unit for one in build} else build[0].unit
             self.buttons([
                 Choice(
                     self.name(one.unit) + (f" · {self.plan['build'][one.unit]}"
                                            if self.plan["build"].get(one.unit) else ""),
-                    self.build_picker(one.unit),
-                    discord.ButtonStyle.primary if one.unit == chosen else discord.ButtonStyle.secondary,
+                    self.build_one(one.unit),
+                    discord.ButtonStyle.primary if self.plan["build"].get(one.unit) else discord.ButtonStyle.secondary,
                     ("build", one.unit),
+                    disabled=int(self.plan["build"].get(one.unit, 0)) >= one.most,
                 )
                 for one in build
-            ], rows=(1,), key="build")
-            offer = next(one for one in build if one.unit == chosen)
-            current = int(self.plan["build"].get(chosen, 0))
-            self.counter_row(f"{self.name(chosen)}: {current} of {offer.most}", current, offer.most,
-                             self.build_count(chosen), row=2, all_label=f"Max ({offer.most})",
-                             choice=("count",))
+            ], rows=(1, 2), key="build")
         placed = set(self.plan["structures"])
         structures = [
             Choice(
@@ -358,17 +362,14 @@ class PlanPanelView(PanelView):
         if structures:
             self.buttons(structures, rows=(3, 4), key="structures")
 
-    def build_picker(self, unit: str):
+    def build_one(self, unit: str):
+        """One more of `unit` in the plan, saved; the model refuses what
+        the pool or the facility's cap cannot take."""
         async def pressed(interaction) -> None:
-            await self.answer(interaction, None, replace(self.state, unit=unit))
-        return pressed
-
-    def build_count(self, unit: str):
-        async def apply(interaction, value: int) -> None:
             plan = copy.deepcopy(self.plan)
-            plan["build"][unit] = value
-            await self.answer(interaction, self.save(plan), replace(self.state, unit=unit))
-        return apply
+            plan["build"][unit] = int(plan["build"].get(unit, 0)) + 1
+            await self.answer(interaction, self.save(plan))
+        return pressed
 
     def structure_toggle(self, structure: str):
         async def pressed(interaction) -> None:
@@ -404,6 +405,14 @@ class PlanPanelView(PanelView):
             defenses.append(NEW_DEFENSE)
         return [*self.options.spots, "base"], defenses
 
+    async def on_help(self, interaction) -> None:
+        """**Deployment help**: how deployment works, in the author's
+        words (`tnp.formatting.deployment_guide`), to the clicker alone;
+        the panel stays as it is."""
+        guide = deployment_guide(self.options.spots, self.options.defense_spots, self.options.stranded,
+                                 self.options.base_only)
+        await send_ephemeral(interaction, self.cog.render_text(deployment_help(guide), self.game()))
+
     def pile_button_label(self, pile: str) -> str:
         if pile == "base":
             return "Base defense"
@@ -423,6 +432,7 @@ class PlanPanelView(PanelView):
                 self.button(self.pile_button_label(one),
                             discord.ButtonStyle.primary if one == pile else discord.ButtonStyle.secondary,
                             self.pile_picker(one), row=row, choice=("pile", one))
+        self.button("Deployment help", discord.ButtonStyle.secondary, self.on_help, row=1, choice=("help",))
         if pile != "base" and (self.pile_area(pile) is None or self.state.choosing):
             self.territory_menu(pile, row=3)
             return
@@ -430,26 +440,34 @@ class PlanPanelView(PanelView):
             slug for slug, count in self.options.available.items()
             if count and (pile == "base" or slug not in self.options.base_only)
         ]
+        here = self.pile_units(pile)
+        fixed = []
+        if pile != "base":
+            fixed.append(Choice("Change territory…", self.on_choose_territory, choice=("territory",)))
+        fixed.append(Choice(f"Clear {self.pile_words(pile)}", self.on_clear_pile, discord.ButtonStyle.danger,
+                            ("clear", "pile"), disabled=not any(here.values())))
         if not units:
             self.label("Nothing at your base to deploy here", row=3)
+            self.buttons(fixed, rows=(4,), key="fixed")
             return
-        here = self.pile_units(pile)
-        chosen = self.state.unit if self.state.unit in units else units[0]
-        choices = [
-            Choice(f"{self.name(slug)} · {self.left(slug)} left", self.deploy_picker(slug),
-                   discord.ButtonStyle.primary if slug == chosen else discord.ButtonStyle.secondary,
-                   ("unit", slug))
-            for slug in units
-        ]
-        if pile != "base":
-            choices.append(Choice("Change territory…", self.on_choose_territory, choice=("territory",)))
-        self.buttons(choices, rows=(3,), key="units")
-        current = int(here.get(chosen, 0))
-        where = ("the base defense" if pile == "base"
-                 else f"defense {self.spot_label(pile)}" if pile.startswith("d:") else f"attack {pile}")
-        self.counter_row(f"{self.name(chosen)} in {where}: {current}", current,
-                         current + self.left(chosen), self.deploy_count(pile, chosen), row=4,
-                         choice=("count",))
+        choices = []
+        for slug in units:
+            count, left = int(here.get(slug, 0)), self.left(slug)
+            choices.append(Choice(
+                self.name(slug) + (f" · {count} here" if count else "") + f" · {left} left",
+                self.deploy_one(pile, slug),
+                discord.ButtonStyle.primary if count else discord.ButtonStyle.secondary,
+                ("unit", slug), disabled=left <= 0,
+            ))
+        self.buttons(choices, rows=(3, 4), key="units", fixed=fixed)
+
+    def pile_words(self, pile: str) -> str:
+        """A pile in a sentence: "attack A", "defense 2", "base defense"."""
+        if pile == "base":
+            return "base defense"
+        if pile.startswith("d:"):
+            return f"defense {self.spot_label(pile)}"
+        return f"attack {pile}"
 
     def territory_menu(self, pile: str, row: int) -> None:
         """A pile's territory: for an attack, every target whose card is
@@ -492,11 +510,6 @@ class PlanPanelView(PanelView):
             await self.answer(interaction, None, replace(self.state, pile=pile, choosing=False))
         return pressed
 
-    def deploy_picker(self, unit: str):
-        async def pressed(interaction) -> None:
-            await self.answer(interaction, None, replace(self.state, unit=unit))
-        return pressed
-
     async def on_choose_territory(self, interaction) -> None:
         await self.answer(interaction, None, replace(self.state, choosing=True))
 
@@ -516,8 +529,12 @@ class PlanPanelView(PanelView):
             plan["attacks"][pile]["target"] = area
         await self.answer(interaction, self.save(plan), state)
 
-    def deploy_count(self, pile: str, unit: str):
-        async def apply(interaction, value: int) -> None:
+    def deploy_one(self, pile: str, unit: str):
+        """One more of `unit` in the pile shown, saved (the author,
+        2026-12-22: "when you press a worker button, it adds 1 worker to
+        the space currently deployed"); a pile with no territory yet asks
+        for one first. **Clear** is how a count goes back down."""
+        async def pressed(interaction) -> None:
             plan = copy.deepcopy(self.plan)
             area = self.pile_area(pile)
             state = replace(self.state, unit=unit)
@@ -525,15 +542,34 @@ class PlanPanelView(PanelView):
                 await self.answer(interaction, None, replace(state, choosing=True))
                 return
             if pile == "base" or pile.startswith("d:"):
-                plan["defense"].setdefault(area, {})[unit] = value
+                units = plan["defense"].setdefault(area, {})
+                units[unit] = int(units.get(unit, 0)) + 1
                 if pile == NEW_DEFENSE:
                     state = replace(state, pile=f"d:{area}", targets=_with(state.targets, pile, None))
             else:
                 attack = plan["attacks"].get(pile) or {"target": area, "units": {}}
-                attack["units"][unit] = value
+                attack["units"][unit] = int(attack["units"].get(unit, 0)) + 1
                 plan["attacks"][pile] = attack
             await self.answer(interaction, self.save(plan), state)
-        return apply
+        return pressed
+
+    async def on_clear_pile(self, interaction) -> None:
+        """**Clear** the pile shown: its units back to the base, its
+        territory kept on the panel so the next unit goes to the same
+        place."""
+        pile = self.state.pile
+        plan = copy.deepcopy(self.plan)
+        area = self.pile_area(pile)
+        state = self.state
+        if pile == "base":
+            plan["defense"].pop(base_of(self.seat), None)
+        elif pile.startswith("d:"):
+            plan["defense"].pop(area, None)
+            state = replace(state, pile=NEW_DEFENSE, targets=_with(state.targets, NEW_DEFENSE, area))
+        else:
+            plan["attacks"].pop(pile, None)
+            state = replace(state, targets=_with(state.targets, pile, area))
+        await self.answer(interaction, self.save(plan), state)
 
     # -- ③ Techs, the advanced game's cards ------------------------------
 

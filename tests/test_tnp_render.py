@@ -29,7 +29,13 @@ class TnpMapPictureTests(unittest.TestCase):
     def test_the_opening_map(self) -> None:
         image = picture(render_map(catalog(), opening_map(catalog())))
         self.assertEqual(image.format, "PNG")
-        self.assertEqual(image.size, (1627, 1282))
+        # The map, its legend, and each seat's open information: its
+        # heading, the pool, and one row of what is built.
+        self.assertEqual(image.size, (1627, 1282 + 56 + 98 + 30 + 14 + 20))
+
+    def test_the_map_alone_has_no_band_for_the_seats(self) -> None:
+        brief = MapBrief(resources=opening_map(catalog()).resources)
+        self.assertEqual(picture(render_map(catalog(), brief)).size, (1627, 1282))
 
     def test_revealed_piles_add_a_row_of_cards_a_three(self) -> None:
         piles = tuple(Pile("blue", "8", "A", {"mercenary": 2}) for _ in range(4))
@@ -96,13 +102,15 @@ class TnpBoardPictureTests(unittest.TestCase):
             with self.subTest(seat=seat):
                 image = picture(render_board(catalog(), opening_board(catalog(), seat)))
                 self.assertEqual(image.width, BOARD_WIDTH)
-                self.assertGreater(image.height, 1000)
+                # Wider than it is tall, so Discord shows it as large as
+                # it can before it is opened.
+                self.assertGreater(image.width, image.height)
 
     def test_a_board_with_everything_built_and_queued(self) -> None:
         everything = frozenset(catalog().facilities) | frozenset(catalog().upgrades)
         brief = BoardBrief(
             seat="green", pool={"materials": 1, "gems": 1}, built=everything,
-            queued_units={"tank": 2}, supply_left={"tank": 1},
+            queued_units={"tank": 2}, have={"tank": 3}, available={"tank": 1},
         )
         self.assertEqual(picture(render_board(catalog(), brief)).width, BOARD_WIDTH)
 
@@ -111,8 +119,15 @@ class TnpBoardPictureTests(unittest.TestCase):
         self.assertEqual(brief.built, frozenset({"barracks", "base_defenses"}))
         self.assertEqual(brief.pool["materials"], 5)
         self.assertEqual(brief.pool["gold"], 0)
-        self.assertEqual(brief.supply_left["worker"], catalog().units["worker"].supply - 3)
-        self.assertEqual(brief.supply_left["tank"], catalog().units["tank"].supply)
+        self.assertEqual(brief.have, {"worker": 3, "mercenary": 3})
+        self.assertEqual(brief.available, brief.have)
+
+    def test_units_whose_facility_or_upgrade_was_destroyed_still_draw(self) -> None:
+        brief = BoardBrief(
+            seat="blue", built=frozenset({"barracks", "base_defenses"}),
+            queued=frozenset({"command_and_control_cpu"}), have={"tank": 2, "cyborg_soldier": 1},
+        )
+        self.assertEqual(picture(render_board(catalog(), brief)).width, BOARD_WIDTH)
 
 
 class TnpBattlePictureTests(unittest.TestCase):

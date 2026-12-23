@@ -233,6 +233,32 @@
       "tech": []
     }
   },
+  "seen": {
+    "blue": {
+      "mercenary": {
+        "lost": 2,
+        "most": 1,
+        "turn": 1
+      },
+      "worker": {
+        "lost": 0,
+        "most": 3,
+        "turn": 1
+      }
+    },
+    "green": {
+      "mercenary": {
+        "lost": 3,
+        "most": 0,
+        "turn": 0
+      },
+      "worker": {
+        "lost": 0,
+        "most": 7,
+        "turn": 5
+      }
+    }
+  },
   "spots": {
     "5": {
       "blue": {

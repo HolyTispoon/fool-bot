@@ -349,11 +349,11 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([one.args[2] for one in brief.call_args_list], [seat])
             (sent,) = call.followup.send.await_args_list
             self.assertTrue(sent.kwargs["ephemeral"])
-            self.assertEqual(sent.kwargs["file"].filename, f"tnp-board-{seat}.png")
+            self.assertEqual([one.filename for one in sent.kwargs["files"]], [f"tnp-board-{seat}.png"])
             boards[seat] = sent.args[0]
         self.assertEqual(boards["blue"], (
             "**Turn 1**: Infrastructure and Deployment -- your board, **Blue**.\n"
-            "Pool: 5 materials, 0 gold, 0 blue minerals, 0 orange minerals, 0 gems."
+            "Current pool: \N{NUT AND BOLT} 5 · \N{COIN} 0"
         ))
         self.assertIn("your board, **Green**.", boards["green"])
         self.assertNotIn("Alice", boards["green"])
@@ -373,7 +373,7 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         await table.click(view, "start", table.blue)
         call = await table.click(TableView(table.cog, table.game.game_id), "board", table.blue)
         self.assertEqual(
-            [sent.kwargs["file"].filename for sent in call.followup.send.await_args_list],
+            [sent.kwargs["files"][0].filename for sent in call.followup.send.await_args_list],
             ["tnp-board-blue.png", "tnp-board-green.png"],
         )
 
@@ -403,6 +403,46 @@ class TnpLobbyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game.table_message_id, TABLE_MESSAGE + 1)
         self.assertIn("back up", call.followup.send.await_args.args[0])
 
+    async def test_show_game_shows_the_table_to_whoever_asks(self) -> None:
+        """`/tnp show_game`: the map, the table's lines, **My board** and
+        **Units seen** -- a watcher's to ask too, since all of it is
+        public -- through the interaction's own response, the channel
+        untouched; posted for everybody unless `public` is off."""
+        table = self.table
+        await self.start()
+        sent_before = table.channel.send.await_count
+        call = interaction(table.watcher, guild=table.guild)
+        await table.cog.show_game.callback(table.cog, call, public=False)
+        (shown,) = call.followup.send.await_args_list
+        self.assertTrue(shown.kwargs["ephemeral"])
+        self.assertEqual(shown.kwargs["file"].filename, "tnp-map.png")
+        self.assertIsInstance(shown.kwargs["view"], TableView)
+        self.assertIn("**Turn 1**: Infrastructure and Deployment", shown.args[0])
+        self.assertEqual(table.channel.send.await_count, sent_before)
+        self.assertEqual(table.game.table_message_id, TABLE_MESSAGE)
+        # Posted for everybody by default, and the table from then on.
+        call = interaction(table.blue, guild=table.guild)
+        call.followup.send.return_value = mock.MagicMock(id=TABLE_MESSAGE + 5)
+        await table.cog.show_game.callback(table.cog, call)
+        self.assertFalse(call.followup.send.await_args.kwargs["ephemeral"])
+        self.assertEqual(table.game.table_message_id, TABLE_MESSAGE + 5)
+        table.cog.boards.shutdown()
+
+    async def test_units_seen_answers_anyone_privately(self) -> None:
+        table = self.table
+        await self.start()
+        game = table.game
+        match = table.cog.service.load(game)
+        match.turn = 2
+        match.revealed = [{"seat": "green", "area": "8", "spot": "A", "units": {"mercenary": 3}}]
+        match.seen = {"green": {"mercenary": {"most": 1, "turn": 1, "lost": 2}}}
+        table.cog.service.persist(game, match)
+        call = await table.click(TableView(table.cog, game.game_id), "seen", table.watcher)
+        said = call.response.send_message.await_args
+        self.assertTrue(said.kwargs["ephemeral"])
+        self.assertIn("- Mercenary: 3 shown in turn 2; 2 killed in battle", said.args[0])
+        self.assertIn("**Blue** (Alice):\n- Nothing shown yet.", said.args[0])
+
 
 class TnpRestartTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_restart_re_arms_the_lobby_and_the_table(self) -> None:
@@ -422,8 +462,10 @@ class TnpRestartTests(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(tnp_core, "load_games", return_value=games), \
                 self.assertLogs("cogs.tnp.core", "ERROR") as logged:
             await cog.cog_load()
-        armed = {(type(call.args[0]), call.kwargs["message_id"]) for call in bot.add_view.call_args_list}
-        self.assertEqual(armed, {(LobbyView, 11), (TableView, 22)})
+        armed = {(type(call.args[0]), call.kwargs.get("message_id")) for call in bot.add_view.call_args_list}
+        # The table's buttons by custom id alone too, for **My board** under
+        # the turns' posts -- the game whose table was lost included.
+        self.assertEqual(armed, {(LobbyView, 11), (TableView, 22), (TableView, None)})
         said = "\n".join(logged.output)
         self.assertIn("broken", said)
         self.assertIn("/tnp resume", said)

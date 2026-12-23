@@ -222,11 +222,15 @@ class HeroOption:
 @dataclass(frozen=True)
 class OwnDeck:
     """A player's whole deck (`RulesEngine.own_deck`): (slug, copies)
-    for every card they own; the same split in four, the copies in
+    for every card they own; the same split by place, the copies in
     their hand (`held`), in play -- on either side, or a spell being
     cast (`played`) -- in their discard pile (`discarded`) and in their
-    draw pile (`pile`), each in the deck's order and leaving out a card
-    with none there; and how many are in each place."""
+    draw pile (`pile`), and the four places out of play a card can wait
+    in: a Jail (`jailed`), a Graveyard (`buried`), Prynn Pasternaak's
+    trashed units, which return when she leaves (`trashed`), and the
+    future, a forecast card's (`future`) -- each in the deck's order and
+    leaving out a card with none there; and how many are in each place,
+    the four out of play together (`elsewhere`)."""
 
     cards: tuple[tuple[str, int], ...]
     held: tuple[tuple[str, int], ...]
@@ -237,10 +241,15 @@ class OwnDeck:
     draw_pile: int
     discard: int
     in_play: int
+    jailed: tuple[tuple[str, int], ...] = ()
+    buried: tuple[tuple[str, int], ...] = ()
+    trashed: tuple[tuple[str, int], ...] = ()
+    future: tuple[tuple[str, int], ...] = ()
+    elsewhere: int = 0
 
     @property
     def size(self) -> int:
-        return self.hand + self.draw_pile + self.discard + self.in_play
+        return self.hand + self.draw_pile + self.discard + self.in_play + self.elsewhere
 
 
 @dataclass(frozen=True)
@@ -291,7 +300,8 @@ class BuildOption:
     lab_specs: tuple[str, ...] = ()
     #: A tech building next up: not standing, and the first or the one
     #: above a building its player has had -- which the panel shows even
-    #: refused, with why (the author, 2026-10-11).
+    #: refused, with why (the author, 2026-10-11); and an add-on the game
+    #: has that is not the player's own (the author, 2026-12-17).
     next_up: bool = False
 
     @property
@@ -1793,18 +1803,22 @@ class RulesEngine:
             return BuildOption(building, cost, workers, why, specs, lab_specs, next_up)
         # A new add-on replaces the one in the slot, which deals its 2 to
         # the base (UMR p. 9; the author, 2026-10-08) -- the same one again
-        # is no replacement.
+        # is no replacement. One the game has and the player does not is
+        # next up, so the panel shows it refused, with why (the author,
+        # 2026-12-17: a Heroes' Hall short of gold).
         why = ""
-        if building not in self.add_ons(player):
+        in_game = building in self.add_ons(player)
+        own = player.add_on is not None and player.add_on.slug == building
+        if not in_game:
             why = "the basic game builds the tower and the surplus alone"
-        elif player.add_on is not None and player.add_on.slug == building:
+        elif own:
             why = "it is already built"
         elif match is not None and self._teammate_has(match, player, building):
             # Rulebook p. 13: "a team may never have two of the same add-on".
             why = "your teammate has built it: a team never holds two of the same add-on"
         elif player.gold < cost:
             why = "not enough gold"
-        return BuildOption(building, cost, 0, why, specs, lab_specs)
+        return BuildOption(building, cost, 0, why, specs, lab_specs, in_game and not own)
 
     def _teammate_has(self, match: MatchState, player: PlayerState, building: str) -> bool:
         """Whether `player`'s teammate has `building` as their add-on,
@@ -4498,8 +4512,12 @@ class RulesEngine:
     def own_deck(self, match: MatchState, seat: int, viewer: Optional[int] = None) -> "OwnDeck":
         """
         Every card `seat` owns, wherever it is now -- the hand, the draw
-        pile, the discard pile, in play on either side, or a spell of
-        theirs being cast -- which is the starting deck, plus what tech
+        pile, the discard pile, in play on either side, a spell of
+        theirs being cast, or out of play on any side: a Jail's unit, a
+        Graveyard's buried units, what Prynn Pasternaak has trashed and
+        will return, a forecast card in the future (the author,
+        2026-12-18: "cards that are in other places - like in jail, or
+        taken hostage by prynn") -- which is the starting deck, plus what tech
         has added, less what was trashed: a card hired as a worker, a
         token gone (the author, 2026-10-09: "all the cards that are in
         your deck"). Counted per card, in the starting deck's order
@@ -4528,7 +4546,23 @@ class RulesEngine:
                 in_play.append(effects.APPEL_STOMP)
             elif frame.get("spell"):
                 in_play.append(frame["spell"])
-        counted = Counter([*player.hand, *player.deck, *player.discard, *in_play])
+        def owned(slug: str, owner) -> bool:
+            return owner == seat and slug in cards and cards[slug].kind != "token"
+
+        jailed, buried, trashed, future = [], [], [], []
+        for side in match.players:
+            for card in side.play:
+                held = card.jailed
+                if held and owned(held.get("slug", ""), held.get("owner")):
+                    jailed.append(held["slug"])
+                buried += [entry["slug"] for entry in card.buried
+                           if owned(entry.get("slug", ""), entry.get("owner"))]
+            for hero in side.heroes:
+                trashed += [entry["slug"] for entry in hero.trashed
+                            if owned(entry.get("slug", ""), entry.get("owner"))]
+            future += [card.slug for card in side.future if owned(card.slug, card.owner)]
+        elsewhere = [*jailed, *buried, *trashed, *future]
+        counted = Counter([*player.hand, *player.deck, *player.discard, *in_play, *elsewhere])
         order = {slug: index for index, slug in enumerate(cards)}
 
         def place(slug: str) -> tuple:
@@ -4548,6 +4582,8 @@ class RulesEngine:
             discarded=part(player.discard), pile=part(player.deck),
             hand=len(player.hand), draw_pile=len(player.deck),
             discard=len(player.discard), in_play=len(in_play),
+            jailed=part(jailed), buried=part(buried), trashed=part(trashed),
+            future=part(future), elsewhere=len(elsewhere),
         )
 
     def name(self, slug: str) -> str:

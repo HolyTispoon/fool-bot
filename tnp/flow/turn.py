@@ -14,7 +14,8 @@ is that seat's plan, held on its `SeatState` and changed as often as it
 likes until it locks in, and the phase moves on -- an owed step -- once
 both have. Nothing a seat plans is said in public until the phase that
 reveals it: a lock-in says only that the seat has locked in, and the
-reveal says what was paid, never what for (TNP 5.2, 5.3).
+reveal says nothing of either Infrastructure, and Production says what
+each seat produced and paid (TNP 5.2, 5.3, 5.9).
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ from tnp.flow.result import StepResult
 from tnp.game import RuleRefusal
 from tnp.turn import (
     area_order,
+    fold_seen,
+    note_losses,
     base_of,
     check_plan,
     check_trade,
@@ -496,6 +499,7 @@ def settle_battle(engine: "RulesEngine", game, match: MatchState, lead_in: str =
     is_base = engine.catalog.areas[area].is_base
     result = StepResult(narration=[lead_in] if lead_in else [], board_changed=True)
     winner = outcome["winner"]
+    note_losses(match, outcome.get("lost") or {})
     for seat in SEATS:
         survivors = outcome["survivors"].get(seat, {})
         units = {slug: row["count"] for slug, row in survivors.items()}
@@ -751,10 +755,12 @@ def produce(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
     Production (TNP 5.9): everything placed in Infrastructure is
     finished -- the units join the seat's available units, ready to
     deploy next turn, and the facilities and upgrades are built. What
-    each seat produced is said, with what it paid at the reveal (the
-    author, 2026-12-13: "the summary should say what players produced not
-    just how much they spent"); a seat that placed nothing says nothing.
-    Units queued at a facility a base card destroyed this March are not
+    each seat produced is said, units by name, with what it paid at the
+    reveal (the author, 2026-12-13 and 2026-12-23: it was committed
+    before March and is open once March is resolved); a seat that placed
+    nothing says nothing. Both seats' boards are open to everybody here
+    (`tnp.briefs.production_boards`) until the next Infrastructure. Units
+    queued at a facility a base card destroyed this March are not
     produced. Then each seat trades.
     """
     result = StepResult(narration=[lead_in] if lead_in else [], board_changed=True)
@@ -903,6 +909,7 @@ def cleanup(engine: "RulesEngine", game, match: MatchState, lead_in: str = "") -
             _home(match, seat, piles.pop(seat).units)
         if not piles:
             del match.spots[area]
+    fold_seen(match)
     match.revealed = []
     match.attacks = {}
     for seat in SEATS:

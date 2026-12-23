@@ -1576,6 +1576,36 @@ a replay is for a game that is over, finished or abandoned.
   away, through the last click's token, so a public replay left in the
   channel shows no dead buttons.
 
+## The statistics
+
+`/codex stats` counts this server's finished games (`codex/stats.py`,
+`cogs/codex/stats.py`, `cogs/codex_views/stats.py`): `results`, who won
+each game and who went first, the newest first, or one player's with
+`player`; `standings`, everybody's wins and losses, with their duels
+split by who went first; `versus`, two players' duels against each
+other -- the score, by deck, and every game -- the asker's own unless
+`player` names another.
+
+- **Read off the records, and nothing new is saved**: the winner, the
+  first seat and the turn off the saved match, the players and their
+  teams off the record. So the games finished before the command are
+  counted, and a game `/codex admin reset_channels` dropped is not.
+  Nothing in the game reads any of it.
+- **P1 is who took the first turn, never seat 1**: who goes first is
+  drawn at the deal, so a player always in the first seat goes first
+  half the time. A free-for-all's places run on in turn order, and a
+  dragon's two sides are P1 and P2.
+- **A game against oneself is listed and never counted.** The splits by
+  P1 and P2, and `versus`, are the duels' alone; the overall record is
+  every game's, a dragon's team winning and losing together.
+- **A player is their Discord id**, under the name of their newest game,
+  so a rename is one row. Names are shown, never mentioned: no answer
+  pings.
+- **An answer is the asker's alone unless `public`**, and a long one is
+  paged with **◀ ▶**, each turn of the page the click's own response,
+  so nothing spends the channel's edit bucket. `StatsView` is no
+  `SafeView`, as `ReplayView` is not: it reads no match.
+
 ## The service and its file
 
 `gamesaves/codex/` is D12 Ball's two modules copied (decision 2):
@@ -1853,7 +1883,12 @@ else the bot shows is ephemeral.
     (`worker_figures`), and wiped on every colour's; the ink under them
     is the face's own. The workers the player has now are written in
     their place, "x8", in that ink, in Roboto
-    Slab's regular weight edged dark, as tall as the print's digit and
+    Slab's regular weight edged dark -- 5 px at the picture's 375 by
+    525 (`WORKER_EDGE`), since at 2 a pale colour's count, Purple's
+    pink on its lilac box, was hard to read (the author, 2026-11-19),
+    the figures set inside the edge; Black's ink, the one darker than
+    `WORKER_DARK_INK`, edged light instead, since black on black is a
+    blob (`worker_edge`) -- as tall as the print's digit and
     narrowed to fit the box (`worker_card`). It takes a cell, so the
     basic game's first row holds four cards beside it and a fifth starts
     the second. Then the heroes on the field (the level chit top left),
@@ -2508,13 +2543,22 @@ kept as a list, since nothing in the save records the deck as a whole:
 the hand, the draw pile, the discard pile, the owner's cards in play on
 either side (a stolen unit is still its owner's; a token is nobody's,
 being trashed when it leaves), and a spell of theirs being cast -- an
-effect frame's `spell`, or Appel Stomp waiting on its place. A tech
+effect frame's `spell`, or Appel Stomp waiting on its place -- **and
+out of play on any side** (the author, 2026-12-18: "it should also show
+cards that are in other places - like in jail, or taken hostage by
+prynn"): a Jail's unit (`CardInstance.jailed`), a Graveyard's buried
+units (`buried`), what Prynn Pasternaak's max level has trashed and
+returns when she leaves (`HeroState.trashed`), and a forecast card in
+the future (`PlayerState.future`), each by its recorded owner and never
+a token. Those four were missing until then, so a jailed unit, say, was
+in no part and out of the total. A tech
 choice joins it at the ready phase, when the picks reach the discard
 pile, and not before; a hired card is trashed and so gone. It is
 pictured by `render_deck` as one picture of four parts, **each in a
 frame headed with its name** -- "Hand", "In play" (the owner's cards on
 either side and a spell of theirs being cast), "Discard pile" and
-"Deck" (the draw pile) -- in that order (the author, 2026-10-10: "one
+"Deck" (the draw pile), then, each only where it holds a card, "Jail",
+"Graveyard", "Held by Prynn" and "Future" -- in that order (the author, 2026-10-10: "one
 image but with the frames around separating the different parts";
 2026-10-15: "Should show what's in play as a zone. Then 'rest of deck'
 can be 'deck'", where in play had been folded into a "Rest of deck"
@@ -2523,9 +2567,12 @@ with the draw pile). **The frames are packed to fill the rows**
 first reading put each frame on a row of its own wherever two would
 pass eight cards (`DECK_COLUMNS`), so a hand of two sat alone beside an
 empty width. Now every way of cutting the frames, in order, into rows
-is tried -- four frames are eight ways -- each row as few lines of
+is tried -- four frames are eight ways, eight frames 128 -- each row as few lines of
 cards tall as lets its frames, each in as few columns as fit its cards,
-total eight columns or fewer; the shortest picture is taken, then the
+total eight columns or fewer, a cut whose row cannot fit eight however
+tall it grows (five frames of two, which never wrap) passed over
+rather than grown forever -- the hang the four places out of play
+first met; the shortest picture is taken, then the
 one with the fewest empty card places, then the one whose frames wrap
 least, which is what lays a hand of five in a row of its own rather
 than two columns tall beside the discard pile. A frame of two cards
@@ -2551,12 +2598,12 @@ the cards they draw, not the distinct cards. In play is drawn the same
 way, each copy there being a unit or a spell of its own. Stacking with
 the badge is the codex's alone (`render_codex`, `codex_tile`).
 The hand's frame is drawn in the neutral white the words are and the
-other three in the quiet grey, not gold: the author asked for no gold
+others in the quiet grey, not gold: the author asked for no gold
 there, gold being the tech picker's mark (its first day, the deck was
 the codex grid with the hand's copies framed in gold on each card,
 which left a hand's cards scattered through the deck). The split is
-the engine's, `OwnDeck.held`, `played`, `discarded` and `pile` beside the
-whole `cards`, so the view computes nothing. Its caption is the total alone, "Total cards in
+the engine's, `OwnDeck.held`, `played`, `discarded`, `pile`, `jailed`,
+`buried`, `trashed` and `future` beside the whole `cards`, so the view computes nothing. Its caption is the total alone, "Total cards in
 deck: 13." (the author, 2026-10-09: "cut down on text"), where it
 first counted every place in words; the picture says where the cards
 are, and the draw pile's order is never shown, its cards being in the
@@ -2809,8 +2856,12 @@ ends." and **Lock patrol**).
   not standing that is the first, or the one above a building its
   player has had, so a destroyed Tech I is rebuilt first and Tech II
   says so, where Tech III at the opening says nothing (the author,
-  2026-10-11); placed after everything that may be done, so a full row
-  gives it up first --
+  2026-10-11), and an add-on the game has that is not the player's own,
+  disabled with why ("Build Heroes' Hall (2 gold): not enough gold"; the
+  author, 2026-12-17: one short of gold had vanished from the panel) --
+  never the one already built, nor the standard game's two in the basic
+  game; placed after everything that may be done, so a full row
+  gives them up first --
   **Detect...** where there is a tower, and each ability, in the
   card's own words ("Sacrifice Harmony: stop the music"), disabled with
   its reason where it may not be used now, unless its card is exhausted
@@ -3349,7 +3400,15 @@ the interaction's id, Discord's, so a host clock that is off by a second
 is off by that second here): INFO, console-only, one line a defer. A defer that fails
 with a 10062 fails before any picture's line is logged, so this is the
 line that says whether the click arrived late -- the lock, a stalled
-event loop -- or the bot was slow after it.
+event loop -- or the bot was slow after it. **The apply and its save
+are logged beside it** (`SafeView.apply`: "A Codex action applied and
+saved in N ms"), because they run on the event loop before an action's
+defer and the save writes every game the file holds: the "about 10 ms"
+above was one game in the file. **Summon** on the live host on
+2026-12-02 failed on its defer with a 10062 whose cause the traceback
+alone does not say; the save's encoder was the measured part of that
+path that grows with the file, and is the C one since (docs/design/gotchas.md, "The games file
+is written whole on every save").
 
 The gate's full-image link adds one settling edit after a burst of
 clicks, at most one per interval, as it does for D12 Ball (step 3 turned

@@ -47,12 +47,13 @@ from tnp.prompts import (
     prompt_for,
 )
 from tnp.briefs import (
-    FACE_DOWN, SHOWN, STRANDED, board_brief, deployment_brief, map_brief, opening_board, opening_map, spots_brief,
+    FACE_DOWN, SHOWN, STRANDED, board_brief, deployment_brief, map_brief, opening_board, opening_map,
+    production_boards, spots_brief,
 )
 from tnp import formatting
 from tnp.tokens import plain
 from tnp.components import Pile
-from tnp.turn import has_path, joined, stranded_areas
+from tnp.turn import has_path, joined, pool_after_plan, stranded_areas
 
 from tnp_battles import first
 from tnp_games import Strategy, opening, reload
@@ -158,6 +159,38 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(board_brief(engine, match, "blue").queued_units, {"worker": 4})
         self.assertEqual(board_brief(engine, match, "green").queued_units, {})
 
+    def test_the_board_counts_what_a_seat_has_and_what_is_available(self) -> None:
+        """TNP 2.3: a unit in a spot is had and not available, and one
+        placed this turn is on its facility and neither."""
+        engine, game, match = opening()
+        hold(match, "blue", "14")
+        state = match.seat("blue")
+        state.available["worker"] -= 1
+        match.pile("14", "blue").add({"worker": 1})
+        state.queued_units = {"worker": 2}
+        brief = board_brief(engine, match, "blue")
+        self.assertEqual(brief.have, {"worker": 3, "mercenary": 3})
+        self.assertEqual(brief.available, {"worker": 2, "mercenary": 3})
+        self.assertEqual(brief.queued_units, {"worker": 2})
+
+    def test_the_boards_are_public_at_production_alone(self) -> None:
+        """TNP 5.9: both seats' boards to everybody once everything
+        placed is finished; a board is its seat's alone at any other
+        moment, a saved trade among them."""
+        engine, game, match = opening()
+        self.assertEqual(production_boards(engine, match), ())
+        for phase in ("march", "production", "cleanup"):
+            match.phase = phase
+            self.assertEqual(production_boards(engine, match), ())
+        match.phase = "trade"
+        blue, green = production_boards(engine, match, "Turn 1")
+        self.assertEqual((blue.seat, green.seat, blue.caption), ("blue", "green", "Turn 1"))
+        self.assertEqual(blue.available, {"worker": 3, "mercenary": 3})
+        match.advanced = True
+        self.assertEqual(set(production_boards(engine, match)[0].pool), {"materials", "gold"})
+        match.seat("green").plan = {"materials": {}, "gold": {}}
+        self.assertEqual(production_boards(engine, match), ())
+
 
 class DeploymentBriefTests(unittest.TestCase):
     """The seat's own attack board, and both deployment boards as
@@ -181,6 +214,9 @@ class DeploymentBriefTests(unittest.TestCase):
         self.assertEqual(brief.queued, {"worker": 2})
         # The pool on the player board goes down as the plan is changed.
         self.assertEqual(board_brief(self.engine, self.match, "blue").pool["materials"], 5 - 2)
+        # The panel's pool line reads the same, and nothing is paid yet.
+        self.assertEqual(pool_after_plan(self.engine, self.match, "blue")["materials"], 5 - 2)
+        self.assertEqual(self.match.seat("blue").pool["materials"], 5)
 
     def test_the_public_boards_show_a_face_down_pile_and_nothing_of_it(self) -> None:
         lock(self.engine, self.game, self.match, "blue", {
@@ -333,19 +369,22 @@ class PlanCheckTests(unittest.TestCase):
         self.refused({"defense": {**three, fourth: {"mercenary": 1}}}, "TNP 2.5")
 
     def test_the_attack_board_says_how_deployment_works_for_its_spots(self) -> None:
-        """The guide under the attack board follows the seat's spots:
-        spot C named where the seat has it, and said to open with Command
-        and Control CPU where it has not (TNP 2.5)."""
+        """How deployment works follows the seat's spots: spot C named
+        where the seat has it, and said to open with Command and Control
+        CPU where it has not (TNP 2.5)."""
         guide = dict(deployment_brief(self.engine, self.match, "blue").guide)
         self.assertIn("March resolves every A, then every B.", guide["Attack A and B"])
         self.assertIn("Spot C opens once your base has Command and Control CPU.", guide["Attack A and B"])
         self.assertIn("Defense 1 to 3", guide)
+        self.assertIn("Battle", guide)
         self.assertNotIn("Stranded", guide)
         self.assertIn("{unit:smart_mines}", guide["Base defense"])
         three = dict(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
-        self.assertIn("every A, then every B, then every C", three["Attack A, B and C"])
+        self.assertIn("March resolves every A, then every B, then every C.", three["Attack A, B and C"])
         self.assertNotIn("Spot C opens", three["Attack A, B and C"])
         self.assertIn("{area:9}", three["Stranded"])
+        words = formatting.deployment_help(formatting.deployment_guide(("A", "B", "C"), 3, ("9",)))
+        self.assertTrue(words.startswith("**How deployment works**\n**Attack A, B and C** One attack each"))
 
     def test_one_card_a_territory(self) -> None:
         """A territory goes into one spot a turn: never two attacks, nor an
@@ -923,6 +962,25 @@ class StorageTests(unittest.TestCase):
                 loaded = storage.load_games(path)
             self.assertEqual(list(loaded), ["good"])
 
+
+
+
+class TnpPanelWordsTests(unittest.TestCase):
+    def test_what_is_in_production_and_the_pool(self) -> None:
+        from tnp import tokens
+        from tnp.formatting import pool_line, producing_line
+
+        catalog = RulesEngine(rng=random.Random(1)).catalog
+        line = producing_line({"worker": 2, "tank": 1, "mercenary": 3}, ["factory_upgrade"], {})
+        self.assertEqual(
+            tokens.plain(line, catalog),
+            "Currently producing: 2 Workers, 1 Tank, 3 Mercenaries, Factory Upgrade",
+        )
+        self.assertIsNone(producing_line({}, [], {}))
+        self.assertEqual(
+            tokens.plain(pool_line({"materials": 1, "gold": 2, "gems": 4}), catalog),
+            "Current pool: 1 material · 2 gold",
+        )
 
 
 if __name__ == "__main__":

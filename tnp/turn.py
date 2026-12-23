@@ -39,6 +39,7 @@ and a trade names cards, not tokens, since the card is the mineral
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Iterable, Mapping, Optional
 
 from tnp import effects
@@ -397,6 +398,43 @@ def plan_cost(engine: "RulesEngine", plan: Mapping, state: Optional[SeatState] =
     return Cost(materials, gold)
 
 
+def pool_after_plan(engine: "RulesEngine", match: MatchState, seat: str) -> dict[str, int]:
+    """
+    The seat's pool less what its saved plan's Infrastructure costs, while
+    the plan is still a plan (TNP 5.2): the one reading the panel's pool
+    line and the board's pool both show, so the pool goes down as the plan
+    is changed (the author, 2026-11-06). Nothing is paid until `reveal`;
+    outside Infrastructure and Deployment, or with no plan, the pool as it
+    stands.
+    """
+    from tnp.components import PLAN
+
+    state = match.seat(seat)
+    pool = {key: int(value) for key, value in state.pool.items()}
+    if match.phase == PLAN and state.plan:
+        cost = plan_cost(engine, normal_plan(state.plan), state)
+        pool["materials"] = pool.get("materials", 0) - cost.materials
+        pool["gold"] = pool.get("gold", 0) - cost.gold
+    return pool
+
+
+def in_production(match: MatchState, seat: str) -> tuple[dict[str, int], tuple[str, ...], dict]:
+    """
+    What a seat's Infrastructure has placed this turn -- its units, its
+    facilities and upgrades, and the cards put into play -- off its saved
+    plan while that is still a plan, after it what was paid for, until
+    Production and Trade finishes it (TNP 5.2, 5.9): the one reading the
+    panel's words and the board both show. **The seat's own alone.**
+    """
+    from tnp.components import PLAN
+
+    state = match.seat(seat)
+    if match.phase == PLAN and state.plan:
+        plan = state.plan
+        return dict(plan.get("build") or {}), tuple(plan.get("structures") or ()), dict(plan.get("techs") or {})
+    return dict(state.queued_units), tuple(state.queued), dict(state.queued_techs)
+
+
 def stranded_areas(match: MatchState, seat: str) -> tuple[str, ...]:
     """The territories where a seat's stranded units stand (TNP 5.7), in
     number order: each keeps one of the three defense spots (TNP 2.5)."""
@@ -716,11 +754,84 @@ def has_tokens(match: MatchState, seat: str) -> bool:
     return any(state.pool.get(kind, 0) for kind in RESOURCES)
 
 
+# -- The units seen in public ------------------------------------------------------
+
+
+def shown_this_turn(match: MatchState) -> dict[str, dict[str, int]]:
+    """
+    Each seat's units March has shown this turn (`MatchState.revealed`),
+    by unit: at each area the most of a unit any of the seat's piles
+    there showed -- an attack's survivors stay in that area's defense
+    spot and are shown again by a later battle there, the same units --
+    summed over the areas, since a unit is in one area in a March.
+    """
+    at_area: dict[tuple[str, str], dict[str, int]] = {}
+    for pile in match.revealed:
+        most = at_area.setdefault((pile["seat"], pile["area"]), {})
+        for slug, count in pile["units"].items():
+            most[slug] = max(most.get(slug, 0), int(count))
+    shown: dict[str, dict[str, int]] = {}
+    for (seat, _), units in at_area.items():
+        found = shown.setdefault(seat, {})
+        for slug, count in units.items():
+            if count:
+                found[slug] = found.get(slug, 0) + count
+    return shown
+
+
+@dataclass(frozen=True)
+class Seen:
+    """One unit of a seat's, as the game has shown it: the most of it
+    seen in one turn, the turn that was, and how many battles killed."""
+
+    most: int
+    turn: int
+    lost: int
+
+
+def units_seen(match: MatchState) -> dict[str, dict[str, Seen]]:
+    """Every unit each seat has been seen with (`MatchState.seen`), this
+    turn's March included, by seat and unit."""
+    shown = shown_this_turn(match)
+    found: dict[str, dict[str, Seen]] = {}
+    for seat in SEATS:
+        saved = match.seen.get(seat, {})
+        now = shown.get(seat, {})
+        units = {}
+        for slug in sorted(set(saved) | set(now)):
+            record = saved.get(slug, {})
+            most, turn = int(record.get("most", 0)), int(record.get("turn", 0))
+            if now.get(slug, 0) > most:
+                most, turn = now[slug], match.turn
+            units[slug] = Seen(most, turn, int(record.get("lost", 0)))
+        if units:
+            found[seat] = units
+    return found
+
+
+def fold_seen(match: MatchState) -> None:
+    """This turn's showing into the match's record, before Cleanup takes
+    March's piles off the map (TNP 5.10)."""
+    match.seen = {
+        seat: {slug: {"most": one.most, "turn": one.turn, "lost": one.lost} for slug, one in units.items()}
+        for seat, units in units_seen(match).items()
+    }
+
+
+def note_losses(match: MatchState, lost: Mapping[str, Mapping[str, int]]) -> None:
+    """A battle's dead (`outcome["lost"]`) onto the match's record."""
+    for seat, units in lost.items():
+        for slug, count in units.items():
+            if count:
+                record = match.seen.setdefault(seat, {}).setdefault(slug, {"most": 0, "turn": 0, "lost": 0})
+                record["lost"] = int(record.get("lost", 0)) + int(count)
+
+
 __all__ = [
     "SEATS", "area_order", "attack_spots", "attack_targets", "base_of", "can_build_unit",
-    "carriers_needed", "check_plan", "check_trade", "defense_areas", "deployed", "ground_units",
+    "Seen", "carriers_needed", "check_plan", "check_trade", "defense_areas", "deployed", "ground_units",
     "has_path", "has_tokens", "held", "joined", "normal_plan", "normal_techs", "normal_trade",
     "owned", "plan_cost", "production_cap", "production_facilities", "reaches", "structure_cost",
     "structures_open", "supply_room", "tech_cost", "trade_gains", "trade_rates", "unit_cost",
-    "unit_upgrades_allowed",
+    "fold_seen", "note_losses", "shown_this_turn", "unit_upgrades_allowed", "units_seen",
 ]

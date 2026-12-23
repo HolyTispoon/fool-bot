@@ -197,6 +197,10 @@ class BattleState:
     #: The units that have retreated home, by seat and unit, with their
     #: damage (TNP 6.6) -- in `outcome` too, once it is over.
     withdrawn: dict[str, dict] = field(default_factory=dict)
+    #: The units killed so far, by seat and unit -- in `outcome` too, as
+    #: `"lost"`, once it is over, for the match's record of the units
+    #: each seat has been seen with (`MatchState.seen`).
+    lost: dict[str, dict] = field(default_factory=dict)
     #: The initiative group rolling, and the forces in it that have rolled.
     group: Optional[int] = None
     rolled: list[str] = field(default_factory=list)
@@ -284,6 +288,7 @@ BATTLE_SAVED_FIELDS: tuple[SavedField, ...] = (
     SavedField("reposition_asked", factory=list, write=list, read=list),
     SavedField("leaving", factory=dict, write=dict, read=dict),
     SavedField("withdrawn", factory=dict, write=_copy, read=_copy),
+    SavedField("lost", factory=dict, write=_copy, read=_copy),
     SavedField("group"),
     SavedField("rolled", factory=list, write=list, read=list),
     SavedField("hits", factory=dict, write=dict, read=dict),
