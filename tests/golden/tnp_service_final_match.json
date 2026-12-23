@@ -191,6 +191,7 @@
       "hand": {},
       "harvested": 18,
       "locked": false,
+      "paid": {},
       "plan": null,
       "pool": {
         "blue_minerals": 2,
@@ -217,6 +218,7 @@
       "hand": {},
       "harvested": 20,
       "locked": false,
+      "paid": {},
       "plan": null,
       "pool": {
         "blue_minerals": 0,

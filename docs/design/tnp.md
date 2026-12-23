@@ -397,10 +397,14 @@ again with every change (below, "The turn on Discord").
 plan and its units, so it is its asked seat's alone, and
 `GameResult.to_dict` writes no prompt. What is said in public is said
 by the steps, and they say only what the rules reveal: a save says
-nothing; a lock-in that the seat has locked in; the reveal what each
-seat paid -- the pool is open information (TNP 2.2) -- and never what
-for; production that the queues are finished, and nothing of them; a
-trade in full, its tokens and its gains being the pool's. March
+nothing; a lock-in that the seat has locked in; the reveal nothing of
+either seat's Infrastructure; production what each seat produced and
+what it paid (the author, 2026-12-13: "the summary should say what
+players produced not just how much they spent", and March before it --
+the reveal's "spends" read as production before March). The payment
+still comes off the pool at the reveal, since an emergency base defense
+in March spends from what is left (TNP 6.2), and `SeatState.paid`
+carries the sum to Production to be said there; a trade in full, its tokens and its gains being the pool's. March
 reveals as it resolves: a battle reveals every unit in it (TNP 6.1), a
 neutral conquest the one ground unit revealed to take the territory
 (TNP 5.5), and a harvest the Workers that did it. The rest of a pile
