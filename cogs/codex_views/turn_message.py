@@ -235,7 +235,10 @@ class TurnMessageView(SafeView):
             await send_ephemeral(interaction, "This game is not being played.")
             return
         messages = self.cog.full_log(game)
-        if not messages:
+        if messages is not None and not messages:
+            await send_ephemeral(interaction, "Nothing has happened in this turn yet, so its log is empty.")
+            return
+        if messages is None:
             await send_ephemeral(interaction, "This turn's log was lost when the bot restarted; "
                                               "the turn message still shows what it said.")
             return

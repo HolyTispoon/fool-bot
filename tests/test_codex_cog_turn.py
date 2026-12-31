@@ -309,6 +309,22 @@ class PanelTests(TurnTestCase):
         call = await self.table.press(view, "Full log", who=self.table.waiting)
         self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
 
+    async def test_full_log_of_a_turn_that_has_said_nothing_is_empty_not_lost(self) -> None:
+        """A turn waiting on its tech choice opens with no lines. That is
+        an empty log, before a restart and after one, and never one the
+        restart lost."""
+        self.table.cog.turn_lines[self.game.game_id] = []
+        await self.table.cog.refresh_match_image(self.game)
+        for restart in (False, True):
+            if restart:
+                self.table.restart()
+            view = TurnMessageView(self.table.cog, self.game.game_id)
+            call = await self.table.press(view, "Full log", who=self.table.waiting)
+            self.assertNothingWentWrong(call)
+            answer = call.last()[2].get("content") or call.last()[1][0]
+            self.assertIn("Nothing has happened in this turn yet", answer)
+            self.assertNotIn("restarted", answer)
+
     async def test_the_turns_lines_outlive_a_restart(self) -> None:
         """The turn's lines are written to disk with the turn message
         (`keep_turn_lines`), so after a restart **Full log** still has

@@ -2790,7 +2790,11 @@ ends." and **Lock patrol**).
   press. No mention in either pings. The lines are the cog's memory,
   kept on disk ("The turn's lines after a restart"), so a restart does
   not lose them; only where there was no file to read them back from
-  does it say the log was lost. A finished
+  does it say the log was lost. **A turn that has said nothing yet is
+  not that**: one waiting on its tech choice opens with no lines, and
+  the button says nothing has happened yet (the author, 2026-12-31, told
+  of a restart that never was: `full_log` answers an empty list for the
+  first and `None` for the second). A finished
   turn's message stands without buttons, so the log is always the
   current turn's.
 - **A panel is always drawn as an answer to something.** The author
