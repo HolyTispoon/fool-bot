@@ -258,8 +258,9 @@ TIME_RUNE = px(62)
 #: Reputable Newsman's number, on a square tag this far across, since
 #: every opponent plays round it (the author, 2026-12-31: as a tag of
 #: `MARK_SIZE` it was too small, and at the damage chits' size too
-#: large) -- and its lettering.
+#: large) -- smaller for a single digit -- and its lettering, one size.
 NUMBER_TAG = px(40)
+NUMBER_TAG_DIGIT = px(32)
 NUMBER_SIZE = px(26)
 RUNE_CHIT_DRAWN = 160
 #: The rune chits, one a colour (the author, 2026-10-11): the module's
@@ -812,13 +813,15 @@ def rune_chit(color: str, count: int) -> Image.Image:
 
 def number_tag(number: int, colour: Optional[str]) -> Image.Image:
     """Reputable Newsman's number on a square tag in his card's colour
-    (`label_colors`), `NUMBER_TAG` across, 0 to 20 at one size."""
+    (`label_colors`), its lettering one size and the square drawn in
+    round a single digit (the author, 2026-12-31)."""
+    size = NUMBER_TAG if number > 9 else NUMBER_TAG_DIGIT
     fill, ink = label_colors(colour)
-    tag = Image.new("RGBA", (NUMBER_TAG, NUMBER_TAG), (0, 0, 0, 0))
+    tag = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(tag)
-    draw.rounded_rectangle((0, 0, NUMBER_TAG - 1, NUMBER_TAG - 1), radius=px(8), fill=fill,
+    draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=px(8), fill=fill,
                            outline=SHADOW, width=px(2))
-    draw.text((NUMBER_TAG / 2, NUMBER_TAG / 2), str(number), font=font(NUMBER_SIZE), fill=ink,
+    draw.text((size / 2, size / 2), str(number), font=font(NUMBER_SIZE), fill=ink,
               anchor="mm")
     return tag
 
@@ -1428,7 +1431,8 @@ def lying_card(lying: Lying, cards: CardCatalog, turned: bool = False) -> Image.
         # Left of the runes, where there are any: under them it lay over
         # the card's name and its +1/+1 chits.
         number_right = min((box[0] - px(4) for box in column), default=right - px(6))
-        box = lay_row(upright, [number_tag(lying.number, own)], NUMBER_TAG,
+        tag = number_tag(lying.number, own)
+        box = lay_row(upright, [tag], tag.width,
                       (number_right, margin + px(60)), leftward=True)
         top = max(top, box[3] + px(4))
         column.append(box)
