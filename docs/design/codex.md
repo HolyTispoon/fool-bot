@@ -1974,9 +1974,9 @@ else the bot shows is ephemeral.
     every other is), at the damage chits' size, `TIME_RUNE`, larger than
     a named rune's (the author, 2026-10-21: it read too small beside the
     damage). **Reputable Newsman's number** is in the column too, under
-    any runes, on a square tag in his colour at that same size
+    any runes, on a square tag in his colour, `NUMBER_TAG` across
     (`Lying.number`, `number_tag`; the author, 2026-12-31: as a tag of
-    `MARK_SIZE` it was too small, and every opponent plays round it). The module's own time-rune chit, 1 to 6, is left
+    `MARK_SIZE` it was too small, at the damage chits' size too large). The module's own time-rune chit, 1 to 6, is left
     to a hero's summoning runes in the heroes' zone. +1/+1 and -1/-1
     keep the module's chits over the right edge.
   - **ARRIVED and DISABLED are grey tags of the same size as every

@@ -255,12 +255,12 @@ NAMED_RUNE = px(52)
 #: the count a fading card is waiting on reads as large as its damage
 #: (the author, 2026-10-21: at `NAMED_RUNE` it was too small).
 TIME_RUNE = px(62)
-#: Reputable Newsman's number, on a square tag this far across -- the
-#: damage chits' size too, since every opponent plays round it (the
-#: author, 2026-12-31: as a tag of `MARK_SIZE` it was too small) -- and
-#: its lettering.
-NUMBER_TAG = px(62)
-NUMBER_SIZE = px(40)
+#: Reputable Newsman's number, on a square tag this far across, since
+#: every opponent plays round it (the author, 2026-12-31: as a tag of
+#: `MARK_SIZE` it was too small, and at the damage chits' size too
+#: large) -- and its lettering.
+NUMBER_TAG = px(40)
+NUMBER_SIZE = px(26)
 RUNE_CHIT_DRAWN = 160
 #: The rune chits, one a colour (the author, 2026-10-11): the module's
 #: blue swirl chit, its blue the colour's own and its yellow swirl the
@@ -816,8 +816,8 @@ def number_tag(number: int, colour: Optional[str]) -> Image.Image:
     fill, ink = label_colors(colour)
     tag = Image.new("RGBA", (NUMBER_TAG, NUMBER_TAG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(tag)
-    draw.rounded_rectangle((0, 0, NUMBER_TAG - 1, NUMBER_TAG - 1), radius=px(12), fill=fill,
-                           outline=SHADOW, width=px(3))
+    draw.rounded_rectangle((0, 0, NUMBER_TAG - 1, NUMBER_TAG - 1), radius=px(8), fill=fill,
+                           outline=SHADOW, width=px(2))
     draw.text((NUMBER_TAG / 2, NUMBER_TAG / 2), str(number), font=font(NUMBER_SIZE), fill=ink,
               anchor="mm")
     return tag
