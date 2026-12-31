@@ -197,6 +197,33 @@ class LobbyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game.player_1_id, 101)
         self.assertIn("basher", call.response.edit_message.call_args.kwargs["content"])
 
+    async def test_the_first_player_button_steps_through_the_seats(self) -> None:
+        """Random, then each player, then random again; each click the
+        lobby edited in place, and a seated player's alone."""
+        with suppressed_cog_saves():
+            table = Table()
+            game, _ = await table.open_lobby()
+
+            def view():
+                return LobbyView(table.cog, game.game_id)
+
+            call = await table.click(view(), "first", table.basher)
+            self.assertIn("Take a seat", call.response.send_message.call_args.args[0])
+            await table.pick(view(), "bashing", table.basher)
+            await table.pick(view(), "finesse", table.fencer)
+            await table.click(view(), "first", user(999, "watcher"))
+            self.assertIsNone(game.first_seat)
+            for seat, line, label in (
+                (1, "**First player**: basher (Player 1)", "First player: basher"),
+                (2, "**First player**: fencer (Player 2)", "First player: fencer"),
+                (None, "**First player**: random", "First player: random"),
+            ):
+                call = await table.click(view(), "first", table.fencer)
+                shown = call.response.edit_message.call_args.kwargs
+                self.assertEqual(game.first_seat, seat)
+                self.assertIn(line, shown["content"].split("\n"))
+                self.assertIn(label, [getattr(item, "label", None) for item in shown["view"].children])
+
     async def test_every_hero_is_offered_and_taken(self) -> None:
         """Step 13: the menu offers all twenty heroes, and a blue one takes
         the seat like any other."""

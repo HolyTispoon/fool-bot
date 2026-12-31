@@ -1592,8 +1592,8 @@ other -- the score, by deck, and every game -- the asker's own unless
   counted, and a game `/codex admin reset_channels` dropped is not.
   Nothing in the game reads any of it.
 - **P1 is who took the first turn, never seat 1**: who goes first is
-  drawn at the deal, so a player always in the first seat goes first
-  half the time. A free-for-all's places run on in turn order, and a
+  drawn at the deal or chosen in the lobby (`CodexGame.first_seat`),
+  whichever seat they hold. A free-for-all's places run on in turn order, and a
   dragon's two sides are P1 and P2.
 - **A game against oneself is listed and never counted.** The splits by
   P1 and P2, and `versus`, are the duels' alone; the overall record is
@@ -1953,13 +1953,12 @@ else the bot shows is ephemeral.
     on Justice Juggernaut. A single rune alone -- a feather, a crumbling
     rune -- has no number. Words stay only where a chit cannot say
     which: a feather rune, on a unit whose own text never names one,
-    keeps a "Feather" tag, and a copy, a jail, a number and an oath
+    keeps a "Feather" tag, and a copy, a jail and an oath
     stay tags. **Every tag is the colour of the card it comes from**
     (`label_colors`, the author, 2026-10-11), at `MARK_SIZE`, a little
     smaller than it was: the feather green (Fairie Dragon), a copy
-    blue (Manufactured Truth, `COPY_FROM`), a jail's, a number's and an
-    oath's the card that holds it (Jail; Reputable Newsman's number
-    alone, "3"; Oathkeeper of Kor Mountain's "Play no cards" or "Skip
+    blue (Manufactured Truth, `COPY_FROM`), a jail's and an
+    oath's the card that holds it (Jail; Oathkeeper of Kor Mountain's "Play no cards" or "Skip
     draw/discard", `OATH_TAGS`), a Graveyard's units by name in its
     black, the units Prynn's max level ability has trashed by name on
     her in her purple, "Trashed" said once, on the first -- "Trashed:
@@ -1974,7 +1973,12 @@ else the bot shows is ephemeral.
     author, 2026-10-11: the label beside its rune, and the rune where
     every other is), at the damage chits' size, `TIME_RUNE`, larger than
     a named rune's (the author, 2026-10-21: it read too small beside the
-    damage). The module's own time-rune chit, 1 to 6, is left
+    damage). **Reputable Newsman's number** heads the column, or stands
+    left of its first rune -- under one it hid the card's name and its
+    +1/+1 chits -- on a square tag in his colour, `NUMBER_TAG` across,
+    `NUMBER_TAG_DIGIT` round a single digit
+    (`Lying.number`, `number_tag`; the author, 2026-12-31: as a tag of
+    `MARK_SIZE` it was too small, at the damage chits' size too large). The module's own time-rune chit, 1 to 6, is left
     to a hero's summoning runes in the heroes' zone. +1/+1 and -1/-1
     keep the module's chits over the right edge.
   - **ARRIVED and DISABLED are grey tags of the same size as every
@@ -3754,8 +3758,8 @@ way and nothing is written from it.
   moves back under Codex Games -- a thread comes out of the archive --
   since a game is about to be played in it, and the lobby is posted
   there. The finished record remembers its rematch (`rematch_game_id`),
-  so a second press finds the lobby. **Who goes first is drawn again** at
-  Start, as every game's is (`RulesEngine.new_match`).
+  so a second press finds the lobby. **Who goes first is random again**
+  unless the new lobby chooses (`CodexGame.first_seat`).
   Start renames the channel for the new game's number, as any Start does.
 - **`/codex admin reset_channels`**, for the test server: every channel
   named `codex-<n>` outside Codex Archive deleted -- `/debug`'s
@@ -3941,6 +3945,23 @@ than a message of its own, so it costs no request: the mode click
 already edits the lobby through its own response, and everybody
 choosing a hero sees it, not only whoever clicked. The menu still
 offers every hero; the warning recommends and refuses nothing.
+
+**Who goes first is random unless the lobby chooses** (the author,
+2026-12-31; the draw is the rule's, UMR p. 3). `CodexGame.first_seat` is
+the choice, `None` the draw, and `start` hands it to
+`RulesEngine.new_match`, whose four or five workers and Mercenaries
+follow it. The lobby says it on a line of its own, and one button beside
+the variants, **First player: random**, moves to the next of
+`first_seat_choices`: random, then each seat somebody sits in -- in a
+dragon, **First team**, each team by its head, since a team takes its
+turn together. One button rather than a menu, because a message has five
+rows and a test game's picks fill the three the first two leave. The
+gate is the mode's. The choice is of a person, so leaving clears it, a
+free-for-all's seats closing up carry it along, and a change of variant
+clears it; a dragon's is of a team and outlasts who sits there. A
+rematch starts random again. A given `first` draws nothing from the
+engine's `rng`; a random one draws exactly what it always did, so the
+goldens stand. Saved only where chosen, as the variant is.
 
 Under the first row, by the mode:
 
