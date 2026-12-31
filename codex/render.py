@@ -1079,7 +1079,7 @@ class Lying:
     #: Its time runes (step 12): fading on a card in play, Prynn's on
     #: her, forecast on a card in the future -- the module's chit.
     time_runes: int = 0
-    #: Reputable Newsman's number (step 13), large in the runes' column
+    #: Reputable Newsman's number (step 13), large under the stats
     #: (`number_tag`); 0 is a number, `None` is none.
     number: Optional[int] = None
     #: Disabled (step 12): a mark beside where the exhaust glyph goes.
@@ -1409,8 +1409,8 @@ def lying_card(lying: Lying, cards: CardCatalog, turned: bool = False) -> Image.
     stats_rise = pill_rise(stats.height) if stats is not None else 0
     # Every rune in one column under the stats pill, its tags under it
     # (the author, 2026-10-11): the time runes first -- a purple card's,
-    # in its colour -- then the named runes, then Reputable Newsman's
-    # number; FUTURE under the time runes.
+    # in its colour -- then the named runes, Reputable Newsman's
+    # number beside the first; FUTURE under the time runes.
     own = card_color(lying.slug, cards)
     named = [(colour, count, NAMED_RUNE) for colour, count in lying.named_runes]
     marks = list(lying.marks)
@@ -1425,9 +1425,13 @@ def lying_card(lying: Lying, cards: CardCatalog, turned: bool = False) -> Image.
                               leftward=True))
         top += size + px(4)
     if lying.number is not None:
-        column.append(lay_row(upright, [number_tag(lying.number, own)], NUMBER_TAG,
-                              (right - px(6), top), leftward=True))
-        top += NUMBER_TAG + px(4)
+        # Left of the runes, where there are any: under them it lay over
+        # the card's name and its +1/+1 chits.
+        number_right = min((box[0] - px(4) for box in column), default=right - px(6))
+        box = lay_row(upright, [number_tag(lying.number, own)], NUMBER_TAG,
+                      (number_right, margin + px(60)), leftward=True)
+        top = max(top, box[3] + px(4))
+        column.append(box)
     foot = margin + ART_FOOT
     planned = plan_marks(right - px(6), top if column else margin, margin + TAG_CEILING, foot, marks)
     column += [box for _, _, box in planned]

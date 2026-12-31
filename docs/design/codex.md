@@ -1973,8 +1973,9 @@ else the bot shows is ephemeral.
     author, 2026-10-11: the label beside its rune, and the rune where
     every other is), at the damage chits' size, `TIME_RUNE`, larger than
     a named rune's (the author, 2026-10-21: it read too small beside the
-    damage). **Reputable Newsman's number** is in the column too, under
-    any runes, on a square tag in his colour, `NUMBER_TAG` across
+    damage). **Reputable Newsman's number** heads the column, or stands
+    left of its first rune -- under one it hid the card's name and its
+    +1/+1 chits -- on a square tag in his colour, `NUMBER_TAG` across
     (`Lying.number`, `number_tag`; the author, 2026-12-31: as a tag of
     `MARK_SIZE` it was too small, at the damage chits' size too large). The module's own time-rune chit, 1 to 6, is left
     to a hero's summoning runes in the heroes' zone. +1/+1 and -1/-1
