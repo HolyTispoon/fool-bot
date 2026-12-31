@@ -316,6 +316,7 @@ class EndingMixin:
                 self.publisher.game_over(game, board=png)
             self.turn_lines.pop(game.game_id, None)
             self.turn_heads.pop(game.game_id, None)
+            self.past_turns.pop(game.game_id, None)
             self.boards_drawn.pop(game.game_id, None)
             self.turn_start_boards.pop(game.game_id, None)
             try:
@@ -468,6 +469,7 @@ class EndingMixin:
             self.boards.forget(game)
             self.turn_lines.pop(game_id, None)
             self.turn_heads.pop(game_id, None)
+            self.past_turns.pop(game_id, None)
             self.boards_drawn.pop(game_id, None)
             self.turn_start_boards.pop(game_id, None)
         self.service.drop_games(dropped)

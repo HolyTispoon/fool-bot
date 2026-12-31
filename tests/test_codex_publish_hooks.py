@@ -345,6 +345,20 @@ class StartedTests(HooksTestCase):
         self.assertEqual(len(self.stored(keys.ARCHIVE_KEY)["abandoned"]), 1)
         await self.reset()
 
+    async def test_full_log_pages_back_through_the_records_turns(self) -> None:
+        """Turns the cog kept no log of -- those over before it kept any
+        -- are the record's, for **Full log** (`Codex.logged_turns`)."""
+        await self.play_a_card()
+        await self.end_turn()
+        await self.settled()
+        cog, game = self.table.cog, self.table.game
+        kept = cog.past_turns.pop(game.game_id)
+        turns = cog.logged_turns(game)
+        self.assertEqual(turns[:-1], kept)
+        self.assertEqual(turns[-1]["turn"], self.table.match.turn)
+        del cog.turn_lines[game.game_id]
+        self.assertEqual(cog.logged_turns(game)[-1]["lines"], self.published.lines or None)
+
     async def test_an_action_after_a_restart_says_nothing_twice(self) -> None:
         """The cog read the turn's lines back from its file, so nothing
         is carried from the record: the site's lines are the cog's."""

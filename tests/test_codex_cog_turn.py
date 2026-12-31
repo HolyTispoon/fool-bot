@@ -41,7 +41,7 @@ from cogs.codex_views import (
     ConcedeConfirmView,
     HandView,
     PatrolView,
-    PostLogView,
+    FullLogView,
     RematchView,
     TechChoiceView,
     TechSavedView,
@@ -272,49 +272,114 @@ class PanelTests(TurnTestCase):
         self.assertNotIn(TURN_LOG_HEADING, own)
         self.assertTrue(text.endswith(own), text[-80:])
 
+    async def full_log(self):
+        """**Full log** pressed on the turn message by the player whose
+        turn it is not: the click, and the view its message carries."""
+        view = TurnMessageView(self.table.cog, self.game.game_id)
+        call = await self.table.press(view, "Full log", who=self.table.waiting)
+        self.assertNothingWentWrong(call)
+        self.assertTrue(call.last()[2]["ephemeral"])
+        self.assertIsInstance(call.last()[2]["view"], FullLogView)
+        return call, call.last()[2]["view"]
+
+    async def step(self, view, emoji: str) -> str:
+        """One of the log's page buttons pressed: the page it turned to."""
+        button = next(one for one in view.steps if str(one.emoji) == emoji)
+        call = self.table.interaction(self.table.waiting)
+        await view._scheduled_task(button, call)
+        self.assertNothingWentWrong(call)
+        self.assertEqual(call.last()[2]["content"], view.text)
+        return view.text
+
     async def test_full_log_shows_what_the_turn_message_folds(self) -> None:
         """**Full log** on the turn message: every line the turn has said,
-        nothing folded, to the clicker alone, in as many messages as
-        Discord's 2000 characters need, spending nothing public. After a
-        restart, which loses the lines, it says so."""
+        nothing folded, to the clicker alone, in as many pages as
+        Discord's 2000 characters need, spending nothing public."""
         cog = self.table.cog
         cog.turn_lines[self.game.game_id] = [f"Line {n} " + "x" * 90 for n in range(40)]
         self.assertIn("more*", cog.turn_text(self.game))
-        view = TurnMessageView(cog, self.game.game_id)
         mark = len(self.table.game_channel.requests)
-        call = await self.table.press(view, "Full log", who=self.table.waiting)
-        self.assertNothingWentWrong(call)
+        _, view = await self.full_log()
+        texts = [view.text]
+        while not view.steps[-1].disabled:
+            texts.append(await self.step(view, "▶"))
         self.assertEqual(len(self.table.game_channel.requests), mark)
-        sent = [answer for answer in call.answers if answer[0] != "response.defer"]
-        self.assertGreater(len(sent), 1)
-        texts = [(answer[2].get("content") or answer[1][0]) for answer in sent]
-        for answer, text in zip(sent, texts):
-            self.assertTrue(answer[2]["ephemeral"])
+        self.assertGreater(len(texts), 1)
+        for text in texts:
             self.assertLessEqual(len(text), 2000)
         whole = "\n".join(texts)
         self.assertNotIn("more*", whole)
         for n in range(40):
             self.assertIn(f"Line {n} ", whole)
-        # **Post in channel**, under the last of them: the same log in
-        # public, one channel message a private one, and the button gone.
-        post = sent[-1][2]["view"]
-        self.assertIsInstance(post, PostLogView)
-        posted = await self.table.press(post, "Post in channel", who=self.table.waiting)
+        # **Post in channel**: the whole of the turn being read, in
+        # public, one channel message a page, and once.
+        posted = await self.table.press(view, "Post in channel", who=self.table.waiting)
         self.assertNothingWentWrong(posted)
-        self.assertIsNone(posted.last()[2]["view"])
+        self.assertTrue(view.post_button.disabled)
         public = self.table.game_channel.requests[mark:]
-        self.assertEqual(len(public), len(texts))
         self.assertEqual([request[2].get("content") or request[1][0] for request in public], texts)
-        cog.turn_lines.pop(self.game.game_id)
-        call = await self.table.press(view, "Full log", who=self.table.waiting)
-        self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
+
+    async def test_full_log_pages_through_the_turns(self) -> None:
+        """**Full log** holds every turn of the game, before a restart and
+        after one. It opens on the turn before while the current one has
+        said nothing, and on the current one once it has spoken."""
+        game_id = self.game.game_id
+        first = self.table.match.turn
+        for said in ("Said first.", "Said second."):
+            self.table.cog.turn_lines[game_id].append(said)
+            await self.end_turn()
+        self.assertEqual(self.table.match.turn, first + 2)
+        self.table.cog.turn_lines[game_id] = []
+        await self.table.cog.refresh_match_image(self.game)
+        for restart in (False, True):
+            if restart:
+                self.table.restart()
+            _, view = await self.full_log()
+            self.assertTrue(view.text.startswith(f"**Turn {first + 1}**"), view.text)
+            self.assertIn("Said second.", view.text)
+            last = await self.step(view, "▶")
+            self.assertTrue(last.startswith(f"**Turn {first + 2}**"), last)
+            self.assertIn("Nothing has happened in this turn yet", last)
+            self.assertNotIn("restarted", last)
+            self.assertTrue(view.steps[-1].disabled)
+            await self.step(view, "◀")
+            back = await self.step(view, "◀")
+            self.assertTrue(back.startswith(f"**Turn {first}**"), back)
+            self.assertIn("Said first.", back)
+            self.assertTrue(view.steps[0].disabled)
+        # The turn being read is the one posted, whatever is current.
+        mark = len(self.table.game_channel.requests)
+        await self.table.press(view, "Post in channel", who=self.table.waiting)
+        (public,) = self.table.game_channel.requests[mark:]
+        self.assertIn("Said first.", public[2].get("content") or public[1][0])
+        self.table.cog.turn_lines[game_id] = ["Said third."]
+        self.assertIn("Said third.", await self.step(view, "⏭"))
+        _, view = await self.full_log()
+        self.assertIn("Said third.", view.text)
+
+    async def test_a_turn_taken_back_is_not_paged_to_twice(self) -> None:
+        """After an undo to the turn before, that turn is the current one
+        and its old log is gone from the pages; ending again replaces it."""
+        cog, game_id = self.table.cog, self.game.game_id
+        first = self.table.match.turn
+        cog.turn_lines[game_id].append("Taken back.")
+        await self.end_turn()
+        self.assertIn(first, [one["turn"] for one in cog.logged_turns(self.game)][:-1])
+        result = cog.service.undo_to_previous_turn(game_id)
+        self.assertEqual(result.match.turn, first)
+        cog.turn_lines[game_id] = ["Played again."]
+        turns = cog.logged_turns(self.game)
+        self.assertEqual([one["turn"] for one in turns], [first])
+        await self.end_turn()
+        self.assertEqual([one["turn"] for one in cog.past_turns[game_id]], [first])
+        self.assertIn("Played again.", cog.past_turns[game_id][0]["lines"])
+        self.assertNotIn("Taken back.", cog.past_turns[game_id][0]["lines"])
 
     async def test_the_turns_lines_outlive_a_restart(self) -> None:
         """The turn's lines are written to disk with the turn message
-        (`keep_turn_lines`), so after a restart **Full log** still has
-        every one, and the turn message's text and the panel's log are
-        still the turn's. A restart with no file to read them back from
-        says the log was lost."""
+        (`keep_turn_lines`), so after a restart the turn message's text
+        and the panel's log are still the turn's. A restart with no file
+        to read them back from says the log was lost."""
         cog = self.table.cog
         cog.turn_lines[self.game.game_id] = [f"Line {n} " + "x" * 90 for n in range(40)]
         await cog.refresh_match_image(self.game)
@@ -324,18 +389,12 @@ class PanelTests(TurnTestCase):
         self.assertIn("Line 39 ", cog.turn_text_or_none(self.game))
         call, _ = await self.table.panel()
         self.assertIn(TURN_LOG_HEADING, call.last()[2].get("content") or call.last()[1][0])
-        view = TurnMessageView(cog, self.game.game_id)
-        call = await self.table.press(view, "Full log", who=self.table.waiting)
-        self.assertNothingWentWrong(call)
-        sent = [answer for answer in call.answers if answer[0] != "response.defer"]
-        whole = "\n".join((answer[2].get("content") or answer[1][0]) for answer in sent)
-        for n in range(40):
-            self.assertIn(f"Line {n} ", whole)
+        _, view = await self.full_log()
+        self.assertIn("Line 0 ", view.text)
         self.table.restart(lose_turn_log=True)
         self.assertNotIn(self.game.game_id, self.table.cog.turn_lines)
-        view = TurnMessageView(self.table.cog, self.game.game_id)
-        call = await self.table.press(view, "Full log", who=self.table.waiting)
-        self.assertIn("restarted", call.last()[2].get("content") or call.last()[1][0])
+        _, view = await self.full_log()
+        self.assertIn("restarted", view.text)
 
     async def test_my_deck_answers_beside_the_hand_the_panel_and_the_tech_picker(self) -> None:
         """**My deck** -- on the turn message, under the other player's

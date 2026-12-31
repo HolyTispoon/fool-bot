@@ -148,8 +148,9 @@ class SlashCommandsMixin:
                 await interaction.followup.send(str(refused), ephemeral=True)
                 return
             match = result.match
-            _, _, opening, ended = split_at_turn_end(result)
+            closing, _, opening, ended = split_at_turn_end(result)
             if ended:
+                self.note_past_turn(game, before, closing)
                 self.turn_lines[game.game_id] = opening
             else:
                 self.note_lines(game, result)
