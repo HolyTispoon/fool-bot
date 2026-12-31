@@ -26,6 +26,12 @@ the real one and **never raises**; a failure is a WARNING, since what it
 loses is a log, not a game -- the first of a run alone, the ones behind
 it the same fact once a click, so they stay at INFO, as a games file's
 do (`gamekit.storage.save_games`).
+
+**The turns already over are a file of their own**,
+`data/codex_past_turns.json` -- `Codex.past_turns`, what **Full log**
+pages back through (docs/design/codex.md, "Full log pages through the
+turns"). The current turn's file is written on every action and a past
+turn never changes, so the past ones are written only as a turn ends.
 """
 
 from __future__ import annotations
@@ -41,6 +47,7 @@ from gamekit.storage import DATA_FOLDER
 LOGGER = logging.getLogger(__name__)
 
 TURN_LOG_FILE = DATA_FOLDER / "codex_turn_lines.json"
+PAST_TURNS_FILE = DATA_FOLDER / "codex_past_turns.json"
 
 # The files whose last write failed: only the first failure of a run is
 # worth a WARNING.
@@ -91,6 +98,25 @@ def restored(games: Mapping[str, CodexGame], kept: Mapping[str, dict]
                 if str(turn).isdigit() and isinstance(head, list)
             }
     return lines, heads
+
+
+def past_entries(games: Mapping[str, CodexGame], past: Mapping[str, list[dict]]) -> dict:
+    """`past` as its file holds it, and as it is read back: per game
+    being played, its turns that are over -- `turn`, `heading` and
+    `lines`, in the model's tokens -- an entry of any other shape left
+    out."""
+    kept: dict = {}
+    for game_id, turns in past.items():
+        game = games.get(game_id)
+        if game is None or game.status is not GameStatus.PLAYING or not isinstance(turns, list):
+            continue
+        kept[game_id] = [
+            {"turn": one["turn"], "heading": str(one.get("heading") or ""),
+             "lines": [str(line) for line in one["lines"]]}
+            for one in turns
+            if isinstance(one, dict) and isinstance(one.get("turn"), int) and isinstance(one.get("lines"), list)
+        ]
+    return kept
 
 
 def load_turn_log(path: Optional[Path] = None) -> dict:

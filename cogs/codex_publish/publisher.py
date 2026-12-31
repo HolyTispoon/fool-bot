@@ -162,6 +162,18 @@ class Publisher:
         prefix = carried[1] if carried is not None and carried[0] == turn else []
         return [*prefix, *seen]
 
+    def past_turns(self, game_id: str) -> list[dict]:
+        """The game's finished turns off the record, for the cog's **Full
+        log** (`Codex.logged_turns`): `turn`, `heading` and `lines`."""
+        published = self.record.games.get(game_id)
+        if published is None:
+            return []
+        return [
+            {"turn": one["turn"], "heading": one.get("heading"), "lines": list(one["lines"])}
+            for one in published.history
+            if isinstance(one.get("turn"), int) and isinstance(one.get("lines"), list)
+        ]
+
     def _new_turn(self, game_id: str) -> None:
         """The turn this process carried lines for is over."""
         self.carried.pop(game_id, None)

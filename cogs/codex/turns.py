@@ -682,6 +682,7 @@ class TurnsMixin:
                 # pinned at its start.
                 start = await self.turn_start_png(game, ended.turn)
                 self.publisher.turn_ended(game, ended, closing, start or png)
+        self.note_past_turn(game, ended, closing)
         self.turn_lines[game.game_id] = opening
         # The turn's first lines: what it said before its snapshot, which
         # the journal does not hold -- the ready phase's where no tech
@@ -738,6 +739,7 @@ class TurnsMixin:
             self.service.save()
         self.turn_lines.pop(game.game_id, None)
         self.turn_heads.pop(game.game_id, None)
+        self.past_turns.pop(game.game_id, None)
         self.boards_drawn.pop(game.game_id, None)
         self.turn_start_boards.pop(game.game_id, None)
         await self.archive_channel(channel, game)

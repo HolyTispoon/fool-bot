@@ -2775,28 +2775,42 @@ ends." and **Lock patrol**).
   their last click while the other player acts.
 - **Nothing folded is lost: Full log.** The turn message and the
   panel fold their earliest lines into "*and n more*" to stay within
-  Discord's 2000 characters, so **Full log** on the turn message sends
-  the clicker every line the turn has said, nothing folded, as many
-  private messages as it needs (`Codex.full_log`; the author,
+  Discord's 2000 characters, so **Full log** on the turn message shows
+  the clicker every line, nothing folded (`Codex.full_log`; the author,
   2026-11-29: "I want to be able to see the full log"). Anyone who can
   see the turn message may press it, since it holds nothing the
-  message does not. Under the last of those messages, **Post in
-  channel** (`PostLogView`) posts the same log, read again as it
-  stands, in the game's channel for everyone (the author, the same
-  day: "need to be able to see the log publicly as well"). The choice
-  taken was a button over posting every long turn automatically:
-  every message it posts spends the channel's bucket, so it spends
-  only when somebody asks, either player or a helper, and once a
-  press. No mention in either pings. The lines are the cog's memory,
-  kept on disk ("The turn's lines after a restart"), so a restart does
-  not lose them; only where there was no file to read them back from
-  does it say the log was lost. **A turn that has said nothing yet is
-  not that**: one waiting on its tech choice opens with no lines, and
-  the button says nothing has happened yet (the author, 2026-12-31, told
-  of a restart that never was: `full_log` answers an empty list for the
-  first and `None` for the second). A finished
-  turn's message stands without buttons, so the log is always the
-  current turn's.
+  messages do not.
+- **Full log pages through the turns** (`FullLogView`; the author,
+  2026-12-31: "I want a full log button where I could scroll backward
+  and forward through turns"): one private message under **⏮ ◀ ▶ ⏭**, a
+  page a turn -- or as many as a long turn's lines need -- edited in
+  place by each click's own response. It reads the log again on every
+  click, so the last page is the current turn as it stands. It opens on
+  the current turn, or on the one before while the current one has said
+  nothing: a turn waiting on its tech choice opens with no lines, and a
+  finished turn's message stands without buttons, so just after a turn
+  ends is when the other player presses it to read what happened. **An
+  empty turn is not a lost one**: its page says nothing has happened
+  yet, where it once blamed a restart that never was; only a turn whose
+  lines nobody has says the log was lost.
+  - **Where the past turns come from** (`Codex.logged_turns`): the cog
+    keeps each turn whole as it ends (`note_past_turn`, `past_turns`) in
+    `data/codex_past_turns.json`, a file of its own because the current
+    turn's is written on every action and a past turn never changes.
+    Where the process publishes, the publisher's record holds the same
+    turns and those over before the cog kept any, so it is read too, and
+    wins: it carries a turn's lines across a restart that lost them. The
+    two are not one file, since the record exists only on the checkout
+    that publishes. An undo to an earlier turn needs no bookkeeping: a
+    turn not before the current one is never shown, and is replaced when
+    it ends again. Only games being played are kept.
+  - **Post in channel** posts the whole of the turn being read in the
+    game's channel for everyone (the author, 2026-11-29: "need to be
+    able to see the log publicly as well"). The choice taken was a
+    button over posting every long turn automatically: every message it
+    posts spends the channel's bucket, so it spends only when somebody
+    asks, either player or a helper, and each turn once. No mention in
+    either pings.
 - **A panel is always drawn as an answer to something.** The author
   asked for it to stand alone rather than as a reply to the turn
   message (2026-10-09). Discord ties every message an interaction makes
@@ -3333,8 +3347,8 @@ Measured with the fakes, and held on every click of the whole-game test:
 | **Swap view**, or `/codex side_by_side`, on a table of several | **1**: the board through the gate | 1: the defer, or the ephemeral answer |
 | My hand, **Tech** of any seat of a table (step 4) | **0** | 2, as the duel's |
 | **My deck**, **Codex** -- of any seat, from the turn message, the hand, the panel or the tech picker | **0** | 2: the private defer, the picture its follow-up |
-| **Full log** on the turn message | **0** | 1 a 2000 characters of the log: the private answer, then its follow-ups |
-| **Post in channel** under a private **Full log** | **1 a 2000 characters of the log**: a channel message each | 1: the private message edited, its button gone |
+| **Full log** on the turn message, or a step through its pages | **0** | 1: the private answer, then its edit in place |
+| **Post in channel** under a private **Full log** | **1 a 2000 characters of the turn being read**: a channel message each | 1: the private message edited, its button greyed for that turn |
 | Lock in patrol zone on a table's turn, the undo to the previous turn, a table's rematch | as the duel's: **3**, **1** then **3**, **1** | as the duel's |
 | **Repair base** on a free-for-all's panel | **1**: the turn message through the gate, as any action | 2: the defer, the panel edited in place |
 | A slot or a patroller chosen in the patrol view, an opponent's open slot among them | **0** | 1: the panel's edit |

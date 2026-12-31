@@ -32,7 +32,9 @@ from codex.formatting import turn_heading
 from codex.game import CodexGame, GameStatus
 from codex.prompts import PendingPrompt, PromptKind, owed_step, pending_prompts
 from codex.render import preload_pictures, render_codex, render_hand
-from cogs.codex.turn_log import entries, load_turn_log, restored, save_turn_log
+from cogs.codex.turn_log import (
+    PAST_TURNS_FILE, entries, load_turn_log, past_entries, restored, save_turn_log,
+)
 from cogs.codex_helpers import CodexTokens, seat_label
 from cogs.codex_publish.config import store_from_env
 from cogs.codex_publish.publisher import Publisher
@@ -139,6 +141,9 @@ class CoreMixin:
         self.turn_lines: dict[str, list[str]]
         self.turn_heads: dict[str, dict[int, list[str]]]
         self.turn_lines, self.turn_heads = restored(self.games, load_turn_log())
+        #: The turns already over, oldest first, by game id: what **Full
+        #: log** pages back through, in a file of its own.
+        self.past_turns: dict[str, list[dict]] = past_entries(self.games, load_turn_log(PAST_TURNS_FILE))
         #: What the turn-lines file was last written with, so an
         #: unchanged memory is not written again.
         self.turn_lines_kept: dict = entries(self.games, self.turn_lines, self.turn_heads)
@@ -412,24 +417,59 @@ class CoreMixin:
             text = "\n".join([*head, f"*and {folded} more*", *body, *tail])
         return text[:MESSAGE_LIMIT]
 
-    def full_log(self, game: CodexGame) -> Optional[list[str]]:
-        """
-        **Full log** on the turn message: the turn's heading and every
-        line it has said, nothing folded, as as many messages as
-        Discord's 2000 characters need -- what the turn message and the
-        panel fold into "and n more" to stay within one. A line longer
-        than a message is cut across two. **Empty where the turn has said
-        nothing yet** -- one waiting on its tech choice -- and `None`
-        where the cog has no lines for the turn at all: a restart with no
-        turn-lines file to read them back from (`cogs/codex/turn_log.py`).
-        The two are not the same, and only the second is a log lost.
-        """
+    def note_past_turn(self, game: CodexGame, ended, closing: list[str]) -> None:
+        """The turn that has just ended -- `ended`, its position, and
+        `closing`, its last lines -- kept whole for **Full log** to page
+        back to. Called before `turn_lines` becomes the next turn's.
+        Anything held for that turn or a later one was undone, and is
+        dropped."""
+        kept = [one for one in self.past_turns.get(game.game_id, []) if one["turn"] < ended.turn]
         lines = self.turn_lines.get(game.game_id)
-        if not lines:
-            return lines
+        if lines is not None:
+            kept.append({"turn": ended.turn, "heading": turn_heading(ended), "lines": [*lines, *closing]})
+        self.past_turns[game.game_id] = kept
+        save_turn_log(past_entries(self.games, self.past_turns), PAST_TURNS_FILE)
+
+    def logged_turns(self, game: CodexGame) -> list[dict]:
+        """
+        The turns **Full log** pages through, oldest first and the
+        current one last: each its `turn`, its `heading` and its
+        `lines`, in the model's tokens. The past ones are the cog's own
+        (`past_turns`) and, where this process publishes, the
+        publisher's record's, which reaches back before the cog kept
+        any. The current turn's lines are `None` where nobody has them.
+        """
         match = self.service.load(game)
+        found = {one["turn"]: one for one in self.past_turns.get(game.game_id, [])}
+        lines = self.turn_lines.get(game.game_id)
+        if self.publisher is not None:
+            found.update({one["turn"]: one for one in self.publisher.past_turns(game.game_id)})
+            if lines is None:
+                lines = self.publisher.lines_of(game, match.turn) or None
+        return [
+            *(found[turn] for turn in sorted(found) if turn < match.turn),
+            {"turn": match.turn, "heading": turn_heading(match), "lines": lines},
+        ]
+
+    def full_log(self, game: CodexGame, logged: dict) -> list[str]:
+        """
+        One of `logged_turns` as text: the turn's heading and every line
+        it has said, nothing folded, as as many messages as Discord's
+        2000 characters need -- what the turn message and the panel fold
+        into "and n more" to stay within one. A line longer than a
+        message is cut across two. A turn with no lines says why.
+        """
+        lines = logged["lines"]
+        match = self.service.load(game)
+        if lines is None:
+            lines = ["*This turn's log was lost when the bot restarted; "
+                     "the turn message still shows what it said.*"]
+        elif not lines and logged["turn"] == match.turn:
+            lines = ["*Nothing has happened in this turn yet.*"]
+        elif not lines:
+            lines = ["*No log was kept of this turn.*"]
         pieces = []
-        for line in [self.turn_header(game, match), *(self.render_text(one, game) for one in lines)]:
+        for line in (self.render_text(one, game) for one in [logged["heading"] or f"**Turn {logged['turn']}**", *lines]):
             while len(line) > MESSAGE_LIMIT:
                 pieces.append(line[:MESSAGE_LIMIT])
                 line = line[MESSAGE_LIMIT:]

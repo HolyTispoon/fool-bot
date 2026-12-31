@@ -140,7 +140,7 @@ def refuse_stray_save(*args, **kwargs):
 def refuse_stray_turn_log(*args, **kwargs):
     raise StraySaveError(
         "This test reached the Codex cog's real save_turn_log and would "
-        "have written data/codex_turn_lines.json. Wrap the call in "
+        "have written data/codex_turn_lines.json or codex_past_turns.json. Wrap the call in "
         "suppressed_cog_saves() from tests/save_patches.py, which reaches "
         "it, or build the cog through codex_cog_fakes.Table."
     )

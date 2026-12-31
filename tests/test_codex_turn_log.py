@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from codex.game import GameStatus
-from cogs.codex.turn_log import entries, load_turn_log, restored, save_turn_log
+from cogs.codex.turn_log import entries, load_turn_log, past_entries, restored, save_turn_log
 
 
 def game(turn: int, status: GameStatus = GameStatus.PLAYING):
@@ -49,6 +49,16 @@ class TurnLogTests(unittest.TestCase):
         self.assertEqual(set(entries(games, lines, {})), {"b"})
         kept = {game_id: {"turn": 1, "lines": said} for game_id, said in lines.items()}
         self.assertEqual(restored(games, kept)[0], {"b": ["y"]})
+
+    def test_past_turns_are_read_back_as_written(self) -> None:
+        """Of the games being played, and only what is a turn."""
+        games = {"a": game(3), "b": game(3, GameStatus.FINISHED)}
+        turn = {"turn": 1, "heading": "**Turn 1**", "lines": ["one"]}
+        kept = json.loads(json.dumps(past_entries(games, {"a": [turn], "b": [turn], "gone": [turn]})))
+        self.assertEqual(kept, {"a": [turn]})
+        self.assertEqual(past_entries(games, kept), kept)
+        self.assertEqual(past_entries(games, {"a": [turn, "x", {"turn": 2}]}), kept)
+        self.assertEqual(past_entries(games, {"a": "x"}), {})
 
     def test_the_file_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

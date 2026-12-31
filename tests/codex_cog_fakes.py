@@ -35,6 +35,7 @@ from codex.engine import RulesEngine
 from cogs import d12ball_boards
 from cogs.codex import Codex
 from cogs.codex import core as codex_core
+from cogs.codex.turn_log import PAST_TURNS_FILE
 from cogs.codex_views import LobbyView, TurnMessageView
 from save_patches import suppressed_cog_saves
 
@@ -348,15 +349,24 @@ class Table:
         #: What the cog last wrote to its turn-lines file, which a
         #: `restart` reads back as the bot does.
         self.turn_log: dict = {}
+        #: And to its file of the turns already over.
+        self.past_log: dict = {}
         self.stack.enter_context(mock.patch.object(codex_core, "save_turn_log", side_effect=self.kept_turn_log))
         self.build({}, seed)
 
-    def kept_turn_log(self, kept: dict) -> None:
-        self.turn_log = json.loads(json.dumps(kept))
+    def kept_turn_log(self, kept: dict, path=None) -> None:
+        kept = json.loads(json.dumps(kept))
+        if path == PAST_TURNS_FILE:
+            self.past_log = kept
+        else:
+            self.turn_log = kept
+
+    def read_turn_log(self, path=None) -> dict:
+        return self.past_log if path == PAST_TURNS_FILE else self.turn_log
 
     def build(self, games: dict, seed: int = 7) -> None:
         with mock.patch.object(codex_core, "load_games", return_value=games), \
-                mock.patch.object(codex_core, "load_turn_log", return_value=self.turn_log):
+                mock.patch.object(codex_core, "load_turn_log", side_effect=self.read_turn_log):
             self.cog = Codex(self.bot)
         self.cog.engine = RulesEngine(seed=seed)
         self.cog.tokens.refresh = mock.AsyncMock()
@@ -372,6 +382,7 @@ class Table:
 
         if lose_turn_log:
             self.turn_log = {}
+            self.past_log = {}
         self.cog.boards.shutdown()
         saved = {
             game_id: CodexGame.from_dict(json.loads(json.dumps(game.to_dict())))

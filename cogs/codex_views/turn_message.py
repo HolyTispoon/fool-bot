@@ -62,7 +62,7 @@ LOGGER = logging.getLogger(__name__)
 #: The link to the game's page on the site, beside **View full image**.
 LIVE_BOARD_LABEL = "View live board"
 
-#: How long **Post in channel** stays under a private **Full log**.
+#: How long a private **Full log**'s buttons last after its last click.
 PANEL_LOG_TIMEOUT = 15 * 60
 
 NOT_YOUR_TABLE = "This table is not yours: only its players have a hand and a codex here."
@@ -226,26 +226,17 @@ class TurnMessageView(SafeView):
         await self.cog.send_codex(interaction, game, match, seat)
 
     async def log(self, interaction: discord.Interaction) -> None:
-        """The turn's lines whole, to the clicker alone -- what the turn
-        message folds into "and n more" past Discord's 2000 characters
-        (`Codex.full_log`). Anyone who can see the message may read it:
-        it holds nothing the message does not."""
+        """Every turn's lines whole, to the clicker alone, a turn at a
+        time (`FullLogView`) -- what the turn message folds into "and n
+        more" past Discord's 2000 characters. Anyone who can see the
+        message may read it: it holds nothing the messages do not."""
         game = self.cog.games.get(self.game_id)
         if game is None or game.status is not GameStatus.PLAYING:
             await send_ephemeral(interaction, "This game is not being played.")
             return
-        messages = self.cog.full_log(game)
-        if messages is not None and not messages:
-            await send_ephemeral(interaction, "Nothing has happened in this turn yet, so its log is empty.")
-            return
-        if messages is None:
-            await send_ephemeral(interaction, "This turn's log was lost when the bot restarted; "
-                                              "the turn message still shows what it said.")
-            return
-        for n, message in enumerate(messages, start=1):
-            last = {"view": PostLogView(self.cog, self.game_id)} if n == len(messages) else {}
-            await send_answer(interaction, message, ephemeral=True,
-                              allowed_mentions=discord.AllowedMentions.none(), **last)
+        view = FullLogView(self.cog, game)
+        await send_answer(interaction, view.text, ephemeral=True, view=view,
+                          allowed_mentions=discord.AllowedMentions.none())
 
     async def undo(self, interaction: discord.Interaction) -> None:
         """The undos open on the position, to the active player alone --
@@ -307,45 +298,114 @@ class TurnMessageView(SafeView):
         await self.cog.refresh_match_image(game)
 
 
-class PostLogView(SafeView):
+class FullLogView(SafeView):
     """
-    Under the last of **Full log**'s private messages: **Post in
-    channel**, the same log -- read again as it stands now -- posted
-    in the game's channel for everyone (the author, 2026-11-29: "need
-    to be able to see the log publicly as well"). Public only when
-    somebody asks, since every message it posts spends the channel's
-    bucket (docs/design/rate-limits.md). Either player or a helper may
-    post it; the button goes once pressed, so one click posts once.
-    No mention in it pings.
+    **Full log**'s one private message, paged through every turn of the
+    game (the author, 2026-12-31: "I want a full log button where I
+    could scroll backward and forward through turns"): **⏮ ◀ ▶ ⏭**, a
+    page a turn, or as many as a long turn's log needs, each step an
+    edit of the message through the click's own response. It opens on the
+    current turn, or on the one before it while the current one has said
+    nothing. The log is read again on every click, so the last page is
+    the turn as it stands.
+
+    **Post in channel** posts the whole of the turn being read in the
+    game's channel for everyone (the author, 2026-11-29: "need to be
+    able to see the log publicly as well"). Public only when somebody
+    asks, since every message it posts spends the channel's bucket
+    (docs/design/rate-limits.md). Either player or a helper may post it,
+    each turn once. No mention in it pings.
     """
 
     confirms_helper_clicks = False
 
-    def __init__(self, cog, game_id: str) -> None:
+    def __init__(self, cog, game) -> None:
         super().__init__(timeout=PANEL_LOG_TIMEOUT)
         self.cog = cog
-        self.game_id = game_id
-        button = discord.ui.Button(label="Post in channel", style=discord.ButtonStyle.secondary)
-        button.callback = self.post
-        self.add_item(button)
+        self.game_id = game.game_id
+        self.posted: set[int] = set()
+        self.pages: list[tuple[int, str]] = []
+        self.index = 0
+        self.steps: list[discord.ui.Button] = []
+        for emoji, step in (("⏮", self.first), ("◀", self.previous), ("▶", self.next), ("⏭", self.last)):
+            button = discord.ui.Button(emoji=emoji, style=discord.ButtonStyle.secondary)
+            button.callback = step
+            self.add_item(button)
+            self.steps.append(button)
+        self.post_button = discord.ui.Button(label="Post in channel", style=discord.ButtonStyle.secondary, row=1)
+        self.post_button.callback = self.post
+        self.add_item(self.post_button)
+        turns = self.read(game)
+        opened = turns[-2] if len(turns) > 1 and turns[-1]["lines"] == [] else turns[-1]
+        self.index = next(n for n, (turn, _) in enumerate(self.pages) if turn == opened["turn"])
+        self.refresh_buttons()
 
-    async def post(self, interaction: discord.Interaction) -> None:
+    @property
+    def text(self) -> str:
+        return self.pages[self.index][1]
+
+    def read(self, game) -> list[dict]:
+        """The log as it stands now, as pages."""
+        turns = self.cog.logged_turns(game)
+        self.pages = [(one["turn"], text) for one in turns for text in self.cog.full_log(game, one)]
+        self.index = min(self.index, len(self.pages) - 1)
+        return turns
+
+    def refresh_buttons(self) -> None:
+        first, previous, following, last = self.steps
+        first.disabled = previous.disabled = self.index == 0
+        following.disabled = last.disabled = self.index == len(self.pages) - 1
+        self.post_button.disabled = self.pages[self.index][0] in self.posted
+
+    async def playing(self, interaction: discord.Interaction):
+        """The game, or `None` with the click told it is over."""
         game = self.cog.games.get(self.game_id)
         if game is None or game.status is not GameStatus.PLAYING:
             await send_ephemeral(interaction, "This game is not being played.")
+            return None
+        return game
+
+    async def show(self, interaction: discord.Interaction, step) -> None:
+        """Move to `step(index, last)` of the log as it stands now."""
+        game = await self.playing(interaction)
+        if game is None:
+            return
+        self.read(game)
+        last = len(self.pages) - 1
+        self.index = max(0, min(step(self.index, last), last))
+        self.refresh_buttons()
+        await edit_clicked(interaction, content=self.text, view=self,
+                           allowed_mentions=discord.AllowedMentions.none())
+
+    async def first(self, interaction: discord.Interaction) -> None:
+        await self.show(interaction, lambda index, last: 0)
+
+    async def previous(self, interaction: discord.Interaction) -> None:
+        await self.show(interaction, lambda index, last: index - 1)
+
+    async def next(self, interaction: discord.Interaction) -> None:
+        await self.show(interaction, lambda index, last: index + 1)
+
+    async def last(self, interaction: discord.Interaction) -> None:
+        await self.show(interaction, lambda index, last: last)
+
+    async def post(self, interaction: discord.Interaction) -> None:
+        game = await self.playing(interaction)
+        if game is None:
             return
         if not self.may_act_in_game(interaction, game):
             await send_ephemeral(interaction, "Only the players can post the log.")
             return
-        messages = self.cog.full_log(game)
+        turn = self.pages[self.index][0]
+        self.read(game)
+        messages = [text for number, text in self.pages if number == turn]
         channel = self.cog.bot.get_channel(game.channel_id) if game.channel_id else None
         if not messages or channel is None:
             await send_ephemeral(interaction, "This turn's log is not available any more.")
             return
-        if interaction.response.is_done():
-            await interaction.edit_original_response(view=None)
-        else:
-            await interaction.response.edit_message(view=None)
+        self.posted.add(turn)
+        self.refresh_buttons()
+        await edit_clicked(interaction, view=self)
         for message in messages:
             await channel.send(message, allowed_mentions=discord.AllowedMentions.none())
 
