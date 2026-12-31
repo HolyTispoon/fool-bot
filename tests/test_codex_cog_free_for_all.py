@@ -68,7 +68,7 @@ class LobbyTests(unittest.IsolatedAsyncioTestCase):
         game = await self.open()
         view = LobbyView(self.table.cog, game.game_id)
         row = [item.label for item in view.children if item.row == 1]
-        self.assertEqual(row, ["Duel", "Free-for-all", "Two-headed dragon"])
+        self.assertEqual(row, ["Duel", "Free-for-all", "Two-headed dragon", "First player: random"])
         call = await self.click(game, "variant_free_for_all", self.table.basher)
         self.assertEqual(game.variant, "free_for_all")
         text = call.last()[2]["content"]

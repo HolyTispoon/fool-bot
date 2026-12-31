@@ -182,6 +182,41 @@ class VariantTests(unittest.TestCase):
         self.assertIsNone(game.seat_user_id(3))
         self.assertEqual(game.player_specs, {1: ["bashing"], 2: ["bashing"]})
 
+    def test_the_first_player_follows_the_seats(self) -> None:
+        """The choice is of a person: it moves up with their seat, and
+        goes when they leave or the table changes."""
+        game = CodexGame("g", 1)
+        self.assertNotIn("first_seat", game.to_dict())
+        game.set_variant("free_for_all")
+        for user in (1, 2, 3, 4):
+            game.take_seat(user, f"p{user}", "bashing")
+        self.assertEqual(game.first_seat_choices(), (None, 1, 2, 3, 4))
+        game.set_first_seat(3)
+        self.assertEqual(CodexGame.from_dict(game.to_dict()).first_seat, 3)
+        game.leave(1)
+        self.assertEqual((game.first_seat, game.seat_user_id(2)), (2, 3))
+        game.start(new_game()[0])
+        self.assertEqual(MatchState.from_dict(game.match_state).first, 2)
+        game.status, game.match_state = GameStatus.LOBBY, None
+        game.leave(3)
+        self.assertIsNone(game.first_seat)
+        game.set_first_seat(1)
+        game.set_variant("duel")
+        self.assertIsNone(game.first_seat)
+
+    def test_a_dragon_chooses_its_first_team(self) -> None:
+        game = CodexGame("g", 1)
+        game.set_variant("two_headed_dragon")
+        self.assertEqual(game.first_seat_choices(), (None, 1, 3))
+        for user in (1, 2, 3, 4):
+            game.take_seat(user, f"p{user}", "bashing")
+        game.set_first_seat(3)
+        game.leave(3)
+        self.assertEqual(game.first_seat, 3)
+        game.take_seat(3, "p3", "bashing")
+        game.start(new_game()[0])
+        self.assertEqual(MatchState.from_dict(game.match_state).first, 3)
+
     def test_seats_are_taken_in_order(self) -> None:
         game = CodexGame("g", 1, test_game=True)
         game.set_variant("free_for_all")

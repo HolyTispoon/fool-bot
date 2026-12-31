@@ -255,6 +255,12 @@ NAMED_RUNE = px(52)
 #: the count a fading card is waiting on reads as large as its damage
 #: (the author, 2026-10-21: at `NAMED_RUNE` it was too small).
 TIME_RUNE = px(62)
+#: Reputable Newsman's number, on a square tag this far across -- the
+#: damage chits' size too, since every opponent plays round it (the
+#: author, 2026-12-31: as a tag of `MARK_SIZE` it was too small) -- and
+#: its lettering.
+NUMBER_TAG = px(62)
+NUMBER_SIZE = px(40)
 RUNE_CHIT_DRAWN = 160
 #: The rune chits, one a colour (the author, 2026-10-11): the module's
 #: blue swirl chit, its blue the colour's own and its yellow swirl the
@@ -398,7 +404,7 @@ STATE_FILL = (104, 106, 112)     # #686a70
 #: same margin on the right. A longer name is cut with an ellipsis
 #: (`lent_tag`), since a Discord name runs to 32 characters.
 LENT_TAG_WIDTH = CARD[0] - 2 * px(10)
-#: A tag on a card -- a feather rune (step 11), a copy, a jail, a number,
+#: A tag on a card -- a feather rune (step 11), a copy, a jail,
 #: an oath (step 13), the buried, FUTURE -- is the colour of the card it
 #: comes from (the author, 2026-10-11), and this purple where that card
 #: is neutral. `MARK_SIZE` is its lettering, `MARK_STEP` a row of them.
@@ -804,6 +810,19 @@ def rune_chit(color: str, count: int) -> Image.Image:
     return _rune_chit(color if color in RUNE_CHIT_COLORS else "blue", count).copy()
 
 
+def number_tag(number: int, colour: Optional[str]) -> Image.Image:
+    """Reputable Newsman's number on a square tag in his card's colour
+    (`label_colors`), `NUMBER_TAG` across, 0 to 20 at one size."""
+    fill, ink = label_colors(colour)
+    tag = Image.new("RGBA", (NUMBER_TAG, NUMBER_TAG), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tag)
+    draw.rounded_rectangle((0, 0, NUMBER_TAG - 1, NUMBER_TAG - 1), radius=px(12), fill=fill,
+                           outline=SHADOW, width=px(3))
+    draw.text((NUMBER_TAG / 2, NUMBER_TAG / 2), str(number), font=font(NUMBER_SIZE), fill=ink,
+              anchor="mm")
+    return tag
+
+
 def copy_tag(canvas: Image.Image, centre: int, middle: int, number: int, turned: bool) -> None:
     """A copy's number, "#2", on a white tag centred on `centre` and on
     `middle` -- the stats pill's line, across the card's top edge (the
@@ -1054,12 +1073,15 @@ class Lying:
     #: a count of 0 is a single rune alone, a chit with no number.
     named_runes: tuple[tuple[str, int], ...] = ()
     #: What a chit cannot say, as tags under them -- "Feather",
-    #: "Copy: Fox Viper", "Number 3" -- each with the colour of the card
+    #: "Copy: Fox Viper" -- each with the colour of the card
     #: it comes from (`label_colors`).
     marks: tuple[tuple[str, Optional[str]], ...] = ()
     #: Its time runes (step 12): fading on a card in play, Prynn's on
     #: her, forecast on a card in the future -- the module's chit.
     time_runes: int = 0
+    #: Reputable Newsman's number (step 13), large in the runes' column
+    #: (`number_tag`); 0 is a number, `None` is none.
+    number: Optional[int] = None
     #: Disabled (step 12): a mark beside where the exhaust glyph goes.
     disabled: bool = False
     #: Lent into another player's patrol zone at a free-for-all's lock
@@ -1112,9 +1134,8 @@ def rune_counts(card, cards: Optional[CardCatalog] = None) -> tuple[tuple[str, i
 
 
 #: The card a tag on another card comes from, where it is not the card
-#: it is on: a copy is Manufactured Truth's. A jail's, a number's, an
-#: oath's tag is on the card that holds it -- Jail, Reputable Newsman,
-#: Oathkeeper of Kor Mountain.
+#: it is on: a copy is Manufactured Truth's. A jail's and an oath's tag
+#: are on the card that holds them -- Jail, Oathkeeper of Kor Mountain.
 COPY_FROM = "manufactured_truth"
 #: Oathkeeper of Kor Mountain's two oaths, as its tag says them.
 OATH_TAGS = {"hand": "Play no cards", "draw": "Skip draw/discard"}
@@ -1141,8 +1162,7 @@ def rune_marks(card, cards: Optional[CardCatalog] = None) -> tuple[tuple[str, Op
     """What a card's or a hero's chits cannot say, as tags, each with the
     colour of the card it comes from: a feather rune's name, its chit's
     green, and, on a card (step 13), "Copy: Fox Viper", "Jail: Iron
-    Man", "3" (Reputable Newsman's number), "Skip draw/discard", and a
-    Graveyard's units by name; on a hero, the units Prynn's max level
+    Man", "Skip draw/discard", and a Graveyard's units by name; on a hero, the units Prynn's max level
     ability holds, to come back when she leaves play, by name, the first
     "Trashed: Iron Man", a long name cut to the card's width. Its runes are chits
     (`rune_counts`)."""
@@ -1164,8 +1184,6 @@ def rune_marks(card, cards: Optional[CardCatalog] = None) -> tuple[tuple[str, Op
         found.append((f"Copy: {name(card.copy_of)}", card_color(COPY_FROM, cards)))
     if card.jailed:
         found.append((f"Jail: {name(card.jailed['slug'])}", own))
-    if card.number is not None:
-        found.append((str(card.number), own))
     if card.oath:
         found.append((OATH_TAGS.get(card.oath, card.oath), own))
     # The units a Graveyard holds, by name (the author, 2026-10-11).
@@ -1314,7 +1332,7 @@ def unit_lying(card: CardInstance, partnered: bool, cards: Optional[CardCatalog]
                  marks=rune_marks(card, cards)
                  + effect_tags(card, cards, stats.auras if stats is not None else (),
                                stats.barred_by if stats is not None else None),
-                 time_runes=card.time_runes,
+                 time_runes=card.time_runes, number=card.number,
                  disabled=card.disabled, lent=lent_tag(lender) if card.lent else None,
                  copy=copy, stats=stats)
 
@@ -1391,7 +1409,8 @@ def lying_card(lying: Lying, cards: CardCatalog, turned: bool = False) -> Image.
     stats_rise = pill_rise(stats.height) if stats is not None else 0
     # Every rune in one column under the stats pill, its tags under it
     # (the author, 2026-10-11): the time runes first -- a purple card's,
-    # in its colour -- then the named runes; FUTURE under the time runes.
+    # in its colour -- then the named runes, then Reputable Newsman's
+    # number; FUTURE under the time runes.
     own = card_color(lying.slug, cards)
     named = [(colour, count, NAMED_RUNE) for colour, count in lying.named_runes]
     marks = list(lying.marks)
@@ -1405,8 +1424,12 @@ def lying_card(lying: Lying, cards: CardCatalog, turned: bool = False) -> Image.
         column.append(lay_row(upright, [rune_chit(colour, count)], size, (right - px(6), top),
                               leftward=True))
         top += size + px(4)
+    if lying.number is not None:
+        column.append(lay_row(upright, [number_tag(lying.number, own)], NUMBER_TAG,
+                              (right - px(6), top), leftward=True))
+        top += NUMBER_TAG + px(4)
     foot = margin + ART_FOOT
-    planned = plan_marks(right - px(6), top if named else margin, margin + TAG_CEILING, foot, marks)
+    planned = plan_marks(right - px(6), top if column else margin, margin + TAG_CEILING, foot, marks)
     column += [box for _, _, box in planned]
     damage = lay_damage(upright, lying.damage, right, foot, column)
     column += [damage] if damage else []

@@ -5,8 +5,9 @@ every change (docs/design/codex.md, "The standard game"):
 - **Basic game** / **Standard game** -- one hero a side or three (UMR
   p. 3) -- **Leave** and **Start**; on a row of their own **Duel** /
   **Free-for-all** / **Two-headed dragon**, the mode as the table is
-  (docs/codex-multiplayer.md, decision 12), and in a rematch's lobby **Keep
-  heroes**;
+  (docs/codex-multiplayer.md, decision 12), and beside them **First
+  player: random**, each click the next choice
+  (`CodexGame.first_seat_choices`);
 - in a basic game, a menu of the heroes this bot plays
   (`CardCatalog.landed_heroes`), one pick, which seats the clicker with
   that hero;
@@ -67,6 +68,28 @@ def hero_options(game: CodexGame, seat: Optional[int]) -> list[discord.SelectOpt
     return options
 
 
+def seat_title(game: CodexGame, seat: int) -> str:
+    """A seat as the lobby's rows head it: "Player 1", a free-for-all's
+    "Seat 1", a dragon's "Team 1"."""
+    if game.is_dragon:
+        return f"Team {next(n for n, team in enumerate(game.teams(), start=1) if seat in team)}"
+    return f"Player {seat}" if game.is_duel else f"Seat {seat}"
+
+
+def first_player_label(game: Optional[CodexGame]) -> str:
+    """The first-player button: "First player: random", "First player:
+    perrytom" -- the seat in a test game, where every name is the same."""
+    if game is None:
+        return "First player: random"
+    what = "First team" if game.is_dragon else "First player"
+    if game.first_seat is None:
+        return f"{what}: random"
+    title = seat_title(game, game.first_seat)
+    if not game.is_dragon and not game.test_game:
+        title = game.seat_name(game.first_seat) or title
+    return f"{what}: {title}"[:80]
+
+
 class LobbyView(SafeView):
     """
     The lobby's buttons and menus, custom_ids fixed and carrying the
@@ -98,6 +121,9 @@ class LobbyView(SafeView):
                  discord.ButtonStyle.primary if name == variant else discord.ButtonStyle.secondary, 1)
                 for name in VARIANTS
             ),
+            (first_player_label(game), "first",
+             discord.ButtonStyle.primary if game is not None and game.first_seat is not None
+             else discord.ButtonStyle.secondary, 1),
         ]
         for label, action, style, row in buttons:
             button = discord.ui.Button(
@@ -195,6 +221,8 @@ class LobbyView(SafeView):
                 await self.set_mode(interaction, action[len("mode_"):])
             elif action.startswith("variant_"):
                 await self.set_variant(interaction, action[len("variant_"):])
+            elif action == "first":
+                await self.next_first(interaction)
             elif action == "leave":
                 await self.move(interaction, lambda: self.cog.service.leave(
                     self.game_id, interaction.user.id))
@@ -258,6 +286,19 @@ class LobbyView(SafeView):
             await send_ephemeral(interaction, refused)
             return
         await self.move(interaction, lambda: self.cog.service.set_variant(self.game_id, variant))
+
+    async def next_first(self, interaction: discord.Interaction) -> None:
+        """**First player**: the next choice, after the last random again."""
+        refused = self._gate_table_change(interaction)
+        if refused:
+            await send_ephemeral(interaction, refused)
+            return
+        game = self.cog.games.get(self.game_id)
+        if game is not None and len(game.first_seat_choices()) == 1:
+            await send_ephemeral(interaction, "Take a seat before choosing who goes first.")
+            return
+        await self.move(interaction, lambda: self.cog.service.set_first_seat(
+            self.game_id, game.next_first_seat()))
 
     async def move(self, interaction: discord.Interaction, change) -> None:
         """A seat, a team, a deck or the mode changed: the service's,

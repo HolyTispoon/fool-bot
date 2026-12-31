@@ -168,6 +168,12 @@ class CodexGame:
     #: A save older than step 10 has none, and every seat it seats
     #: plays the neutral deck.
     player_decks: dict[int, str] = field(default_factory=dict)
+    #: The seat the lobby chose to go first -- a dragon's team by its
+    #: head -- or `None`, the rule's own draw at Start (UMR p. 3). One of
+    #: `first_seat_choices` while the lobby is open; the match keeps its
+    #: own (`MatchState.first`), which is what the rules read. `None` in
+    #: a save older than 2026-12-31, and written only where chosen.
+    first_seat: Optional[int] = None
     status: GameStatus = GameStatus.LOBBY
     #: `MatchState.to_dict()`; `None` until Start.
     match_state: Optional[dict] = None
@@ -357,6 +363,8 @@ class CodexGame:
         if variant == self.variant:
             return
         self.variant = variant
+        # A seat of the old table is no seat, or no team, of the new one.
+        self.first_seat = None
         count = self.seat_count
         for seat in range(count + 1, len(self.seats) + 1):
             self.player_specs.pop(seat, None)
@@ -378,6 +386,35 @@ class CodexGame:
         self.seats += _empty_seats(self.seat_count - len(self.seats))
         self.player_specs = {moved[old]: specs for old, specs in self.player_specs.items() if old in moved}
         self.player_decks = {moved[old]: deck for old, deck in self.player_decks.items() if old in moved}
+        self.first_seat = moved.get(self.first_seat)
+
+    def first_seat_choices(self) -> tuple[Optional[int], ...]:
+        """
+        Who may be chosen to go first, in the order the lobby offers
+        them: `None`, a random draw, then every seat somebody sits in --
+        or, in a two-headed dragon, each team by its head, since a team
+        takes its turn together (Rulebook p. 13).
+        """
+        if self.is_dragon:
+            return (None, *(team[0] for team in self.teams()))
+        return (None, *self.taken_seats())
+
+    def next_first_seat(self) -> Optional[int]:
+        """The choice after the one that stands, back to random after the
+        last: what the lobby's one button moves to."""
+        choices = self.first_seat_choices()
+        if self.first_seat not in choices:
+            return None
+        return choices[(choices.index(self.first_seat) + 1) % len(choices)]
+
+    def set_first_seat(self, seat: Optional[int]) -> None:
+        """`seat` goes first, or `None` for the random draw the rule
+        makes (UMR p. 3; the author, 2026-12-31: the table may choose
+        instead). The lobby's until Start."""
+        self._require_lobby()
+        if seat not in self.first_seat_choices():
+            raise RuleRefusal("Whoever goes first has to be sitting in this lobby.")
+        self.first_seat = seat
 
     def _check_team(self, specs: list[str]) -> list[str]:
         """
@@ -540,6 +577,9 @@ class CodexGame:
             self._set_seat(seat, None, None)
             self.player_specs.pop(seat, None)
             self.player_decks.pop(seat, None)
+        if not self.is_dragon and self.first_seat in seats:
+            # The choice was of that person; a dragon's is of a team.
+            self.first_seat = None
         if self.is_free_for_all:
             # Turn order is seat order: the seats after move up.
             self._close_gaps()
@@ -594,13 +634,15 @@ class CodexGame:
 
     def start(self, engine: "RulesEngine") -> None:
         """Deal the opening position: the engine shuffles, deals and
-        picks who goes first (UMR p. 3)."""
+        picks who goes first (UMR p. 3), unless the lobby chose
+        (`first_seat`)."""
         self._require_lobby()
         if not self.may_start():
             raise self.start_refusal()
         seats = self.playing_seats()
         match = engine.new_match(
             tuple(self.player_specs[seat] for seat in seats),
+            first=None if self.first_seat is None else seats.index(self.first_seat) + 1,
             decks=tuple(self.player_decks[seat] for seat in seats),
             variant=self.variant,
         )
@@ -646,8 +688,8 @@ class CodexGame:
         channel, the same mode and variant, and every seat choosing its
         heroes and deck again, as in any new lobby (the author,
         2026-10-20; docs/codex-multiplayer.md, decision 16). Who goes
-        first is drawn again at Start, as every game's is
-        (`RulesEngine.new_match`). Refused for a game that is not
+        first is random again until the new lobby chooses
+        (`first_seat`). Refused for a game that is not
         finished: an abandoned game is not played again.
         """
         if self.status is not GameStatus.FINISHED:
@@ -692,6 +734,9 @@ class CodexGame:
             # record it always was -- and still reads on a checkout older
             # than the variant, between a pull and a restart.
             del data["variant"]
+        if self.first_seat is None:
+            # The same, for a game whose first player is drawn.
+            del data["first_seat"]
         return data
 
     @classmethod

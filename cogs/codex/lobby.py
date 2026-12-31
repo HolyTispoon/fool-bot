@@ -17,7 +17,7 @@ from codex import tokens
 from codex.cards import catalog
 from codex.formatting import team_name
 from codex.game import CodexGame, GameStatus, RuleRefusal
-from cogs.codex_views import LobbyView, send_ephemeral
+from cogs.codex_views import LobbyView, seat_title, send_ephemeral
 
 LOGGER = logging.getLogger(__name__)
 
@@ -107,9 +107,20 @@ class LobbyMixin:
         if game.mode == "basic" and game.status is GameStatus.LOBBY:
             lines.append(self.basic_matchups_line())
         lines.extend(rows)
+        lines.append(self.first_player_line(game))
         if game.rematch_of:
             lines.append(self.rematch_line(game))
         return "\n".join([*lines, waiting])
+
+    @staticmethod
+    def first_player_line(game: CodexGame) -> str:
+        """Who goes first, as the lobby says it."""
+        what = "First team" if game.is_dragon else "First player"
+        if game.first_seat is None:
+            return f"**{what}**: random"
+        seat = seat_title(game, game.first_seat)
+        return f"**{what}**: {seat}" if game.is_dragon else (
+            f"**{what}**: {game.seat_name(game.first_seat)} ({seat})")
 
     @staticmethod
     def basic_matchups_line() -> str:

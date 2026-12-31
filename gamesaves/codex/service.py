@@ -10,7 +10,7 @@ and everything it starts through `codex.flow.driver`, **saves once**,
 and hands back a `GameResult` the frontend renders. It formats nothing.
 
 **The lobby is service methods, not prompt kinds**: `create_game`,
-`take_seat`, `set_mode`, `set_variant`, `choose_deck`, `leave`, `start`, `abandon`, `set_board_layout`, and after
+`take_seat`, `set_mode`, `set_variant`, `set_first_seat`, `choose_deck`, `leave`, `start`, `abandon`, `set_board_layout`, and after
 a game `rematch`, each
 load the record, apply one change the record itself rules on
 (`CodexGame`, which refuses with `RuleRefusal`), and save once. A
@@ -336,6 +336,14 @@ class GameService:
         (`CodexGame.set_variant`), saved."""
         game = self.game(game_id)
         game.set_variant(variant)
+        self.save()
+        return game
+
+    def set_first_seat(self, game_id: str, seat: Optional[int]) -> CodexGame:
+        """Who goes first, or `None` for a random draw
+        (`CodexGame.set_first_seat`), saved."""
+        game = self.game(game_id)
+        game.set_first_seat(seat)
         self.save()
         return game
 

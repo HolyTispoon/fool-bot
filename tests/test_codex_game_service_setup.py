@@ -89,6 +89,27 @@ class LobbyTests(unittest.TestCase):
         self.assertEqual(saves.calls, 3)
         self.assertEqual(game.player_decks, {1: "green"})
 
+    def test_the_chosen_first_player_goes_first(self) -> None:
+        for seat in (1, 2):
+            for seed in range(4):
+                svc, saves, game = seated()
+                svc.engine.rng.seed(seed)
+                saves.calls = 0
+                svc.set_first_seat(game.game_id, seat)
+                self.assertEqual(saves.calls, 1)
+                svc.start(game.game_id)
+                match = svc.load(game)
+                self.assertEqual((match.first, match.active), (seat, seat))
+
+    def test_a_seat_nobody_holds_cannot_go_first(self) -> None:
+        svc, saves = service()
+        game = svc.create_game(guild_id=1)
+        svc.take_seat(game.game_id, 101, "basher", "bashing")
+        saves.calls = 0
+        with self.assertRaises(RuleRefusal):
+            svc.set_first_seat(game.game_id, 2)
+        self.assertEqual((saves.calls, game.first_seat), (0, None))
+
     def test_leave_frees_the_seat_and_saves_once(self) -> None:
         svc, saves = service()
         game = svc.create_game(guild_id=1)

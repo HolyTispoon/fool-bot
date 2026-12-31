@@ -11,7 +11,8 @@ nothing new is saved. Nothing in the game reads any of it.
 **A game somebody played against themself is listed and never counted.**
 **A side's place is the order it took its first turn in** -- "P1" went
 first -- and never its seat, which is only where it sat in the lobby:
-who goes first is drawn at the deal (`RulesEngine.new_match`).
+who goes first is drawn at the deal (`RulesEngine.new_match`) or chosen
+in the lobby (`CodexGame.first_seat`).
 """
 
 from __future__ import annotations
