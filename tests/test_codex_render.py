@@ -69,6 +69,19 @@ class RenderTests(unittest.TestCase):
         one_row = render.PATROL_HEIGHT + render.CELL_GAP + render.CELL
         self.assertEqual(render.BUILDING_COLUMN_HEIGHT, one_row)
 
+    def test_a_tech_building_under_injunction_carries_its_strip(self) -> None:
+        """DISABLED across it while it is disabled, and nothing once it is
+        not (the author, 2027-01-01)."""
+        from codex.components import BuildingState
+
+        match = self.engine.new_match((("bashing",), ("law",)), first=1)
+        building = match.player(1).buildings["tech2"] = BuildingState(hp=5, under_construction=False)
+        for disabled, strips in ((True, [render.DISABLED_STRIP]), (False, [])):
+            building.disabled = disabled
+            with mock.patch.object(render, "lay_strip") as laid:
+                render.render_panel(match, 1, "a", self.engine.catalog)
+            self.assertEqual([call.args[2] for call in laid.call_args_list], strips)
+
     def test_the_worker_card_is_the_starting_decks_colour(self) -> None:
         """x4 for the seat that went first and x5 for the other, in the
         starting deck's colour where that face is imported, and the

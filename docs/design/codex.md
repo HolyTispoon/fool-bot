@@ -1827,8 +1827,12 @@ else the bot shows is ephemeral.
     chit, a strip runs across the middle of the tile, rising from its bottom left to its top right at 10 degrees -- UNDER
     CONSTRUCTION on gold, DESTROYED on red -- a little past its edges,
     as tape wrapped round it (`lay_strip`; the author, 2026-10-10: the
-    chit alone did not make either clear). The add-on under
-    construction carries the same strip, and a destroyed base -- seen
+    chit alone did not make either clear). A building Injunction has
+    disabled is in colour, with no house chit, and carries DISABLED on
+    blue (`DISABLED_STRIP`; the author asked for the strip, 2027-01-01)
+    until its owner's next turn ends. Blue as Injunction is, since the
+    grey of a disabled card's tag was lost on Tech II's own silver. The add-on under
+    construction carries the UNDER CONSTRUCTION strip, and a destroyed base -- seen
     only on a finished game's board -- goes dark with DESTROYED across
     it. It was level for its first hour; the author asked for the slant,
     just off level, top right to bottom left -- falling to the right instead
