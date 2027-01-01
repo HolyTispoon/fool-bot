@@ -256,7 +256,8 @@ def staged_white_blue(engine: RulesEngine) -> MatchState:
     Truth) in a standard game's middle (docs/codex-bot.md, step 13): a
     Jail holding a unit, Reputable Newsman with his number, Oathkeeper
     with his oath, a Mirror Illusion copying a unit, Justice Juggernaut
-    with its crumbling rune and Grave Stormborne with his sword rune."""
+    with its crumbling rune, Grave Stormborne with his sword rune and
+    white's Tech II building under Injunction."""
     match = engine.new_match(
         (("discipline", "ninjutsu", "strength"), ("law", "peace", "truth")),
         first=1, decks=("white", "blue"),
@@ -274,6 +275,7 @@ def staged_white_blue(engine: RulesEngine) -> MatchState:
             player.buildings[building] = BuildingState(hp=5, under_construction=False)
         player.tech2_spec = spec
         player.constructed_once = True
+    one.buildings["tech2"].disabled = True
 
     def put(seat, slug, *, patrol=None, exhausted=False, arrived=False):
         card = match.new_instance(slug, seat)

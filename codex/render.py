@@ -1695,6 +1695,10 @@ def building_tile(slug: str, hp: Optional[int] = None) -> Image.Image:
 #: author, 2026-10-10): its word, fill and ink.
 CONSTRUCTION_STRIP = ("UNDER CONSTRUCTION", GOLD, SHADOW)
 DESTROYED_STRIP = ("DESTROYED", DESTROYED_FILL, WORD)
+#: A tech building Injunction has disabled, with no house chit: it is
+#: built (the author, 2027-01-01). Blue, as Injunction is: the grey of a
+#: disabled card's tag was lost on Tech II's own silver.
+DISABLED_STRIP = ("DISABLED", PATROL_BLUE, WORD)
 #: A two-headed dragon team's one base, on each teammate's column.
 JOINT_STRIP = ("JOINT", PATROL_BLUE, WORD)
 #: A strip's height, how far it runs past the picture's edges on either
@@ -1761,7 +1765,8 @@ def draw_building_column(body: Image.Image, player: PlayerState, base: int,
     the house chit on a top corner and UNDER CONSTRUCTION across it while
     under construction (UMR p. 8), dark with the house chit and
     DESTROYED across it when destroyed -- the base too, on a finished
-    game's board. A damaged one's heart
+    game's board -- and in colour with DISABLED across it while
+    Injunction has it disabled. A damaged one's heart
     carries the HP it has now in place of the full HP it prints.
     `joint`, the base is a two-headed dragon team's one base, drawn on
     both teammates' columns with JOINT along its foot (`JOINT_STRIP`,
@@ -1797,6 +1802,8 @@ def draw_building_column(body: Image.Image, player: PlayerState, base: int,
             lay_row(body, [house], HOUSE_CHIT, (left - CHIT_OUT, y - CHIT_OUT))
             lay_strip(body, (left, y, left + TILE[0], y + TILE[1]),
                       DESTROYED_STRIP if state.destroyed else CONSTRUCTION_STRIP)
+        elif state is not None and state.disabled:
+            lay_strip(body, (left, y, left + TILE[0], y + TILE[1]), DISABLED_STRIP)
         y += TILE[1] + TILE_GAP
 
     # The heart carries the base's HP wherever it is not the 20 printed:

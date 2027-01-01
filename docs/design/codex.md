@@ -750,7 +750,10 @@ handful of small tables the engine asks (`GUIDES`, `MAESTROS`,
   paid as it is chosen -- and, **where an opposing flagbearer is among
   them and this cast has not yet targeted one, the flagbearers alone**.
   The flagbearer is checked per part, against what this cast has
-  already taken (Final Smash's ruling, 2016-03-19), and one whose resist
+  already taken (Final Smash's ruling, 2016-03-19): **one flagbearer a
+  spell is enough, however many there are** (the author, 2027-01-01),
+  printed so, a copy of one or under a Vortoss Emblem -- the row's own
+  `flagbearer` marks it obeyed. One whose resist
   cannot be paid forces nothing (the flagbearer ruling). Your own
   flagbearer forces nothing. Only a part with the {target} symbol answers
   to resist and the flagbearer; Discord, which has none, takes every one
@@ -1824,8 +1827,12 @@ else the bot shows is ephemeral.
     chit, a strip runs across the middle of the tile, rising from its bottom left to its top right at 10 degrees -- UNDER
     CONSTRUCTION on gold, DESTROYED on red -- a little past its edges,
     as tape wrapped round it (`lay_strip`; the author, 2026-10-10: the
-    chit alone did not make either clear). The add-on under
-    construction carries the same strip, and a destroyed base -- seen
+    chit alone did not make either clear). A building Injunction has
+    disabled is in colour, with no house chit, and carries DISABLED on
+    blue (`DISABLED_STRIP`; the author asked for the strip, 2027-01-01)
+    until its owner's next turn ends. Blue as Injunction is, since the
+    grey of a disabled card's tag was lost on Tech II's own silver. The add-on under
+    construction carries the UNDER CONSTRUCTION strip, and a destroyed base -- seen
     only on a finished game's board -- goes dark with DESTROYED across
     it. It was level for its first hour; the author asked for the slant,
     just off level, top right to bottom left -- falling to the right instead

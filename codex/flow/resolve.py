@@ -536,10 +536,10 @@ def _choose(engine: "RulesEngine", match: MatchState, top: dict, part, row,
             f"{board.named(match, row.seat, row.ref)} with {top['by']}."
             + gold_left(match, seat, row.resist)
         )
-    body = board.body_of(match, row.seat, row.ref)
-    if part.targeted and row.seat != seat and body is not None and engine.is_flagbearer(body.slug):
-        # The flagbearer rule is obeyed for the rest of this cast
-        # (Final Smash's ruling).
+    if row.flagbearer:
+        # The flagbearer rule is obeyed for the rest of this cast, however
+        # many flagbearers there are (Final Smash's ruling) -- read off the
+        # row, so a copy of one and a Vortoss Emblem's unit obey it too.
         top["flagbearer"] = True
     top["taken"].append(row.key)
     top.setdefault("picks", []).append(row.key)
