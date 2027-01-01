@@ -2252,6 +2252,36 @@ class FlagbearerTests(KeywordCase):
         apply_ok(engine, game, match, PromptKind.TARGET, target=f"2:{second.ref}")
         self.assertEqual((flag.damage, first.damage, second.damage), (1, 1, 1))
 
+    def test_one_of_two_flagbearers_is_enough(self) -> None:
+        """"It must {target} a flagbearer at least once": once a spell, not
+        once a flagbearer (the author, 2027-01-01), whether each is printed
+        so, a copy of one or a unit under a Vortoss Emblem."""
+        for kind in ("printed", "copy", "emblem"):
+            with self.subTest(kind):
+                engine, game, match = fresh(teams=(("fire",), ("discipline",)))
+                hero_in_play(match, 1)
+                flags = []
+                for slot in ("squad_leader", "scavenger"):
+                    slug = "morningstar_flagbearer" if kind == "printed" else "older_brother"
+                    flag = put(match, 2, slug, patrol=slot)
+                    if kind == "copy":
+                        flag.copy_of = "morningstar_flagbearer"
+                    elif kind == "emblem":
+                        put(match, 1, "vortoss_emblem").attached = [flag.id]
+                    flags.append(flag)
+                other = put(match, 2, "tenderfoot", patrol="elite")
+                match.player(1).hand = ["ember_sparks"]
+                match.player(1).gold = 5
+                apply_ok(engine, game, match, PromptKind.MAIN_ACTION, "play", slug="ember_sparks")
+                prompt = pending_prompt(engine, game, match)
+                self.assertTrue(prompt.options.forced)
+                self.assertEqual({row.ref for row in prompt.options.targets},
+                                 {flag.ref for flag in flags})
+                apply_ok(engine, game, match, PromptKind.TARGET, target=f"2:{flags[0].ref}")
+                prompt = pending_prompt(engine, game, match)
+                self.assertFalse(prompt.options.forced)
+                self.assertIn(other.ref, {row.ref for row in prompt.options.targets})
+
 
 class WhiteBlueKeywordTests(KeywordCase):
     def test_two_lives_heals_once_then_dies(self) -> None:

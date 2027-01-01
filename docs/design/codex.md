@@ -750,7 +750,10 @@ handful of small tables the engine asks (`GUIDES`, `MAESTROS`,
   paid as it is chosen -- and, **where an opposing flagbearer is among
   them and this cast has not yet targeted one, the flagbearers alone**.
   The flagbearer is checked per part, against what this cast has
-  already taken (Final Smash's ruling, 2016-03-19), and one whose resist
+  already taken (Final Smash's ruling, 2016-03-19): **one flagbearer a
+  spell is enough, however many there are** (the author, 2027-01-01),
+  printed so, a copy of one or under a Vortoss Emblem -- the row's own
+  `flagbearer` marks it obeyed. One whose resist
   cannot be paid forces nothing (the flagbearer ruling). Your own
   flagbearer forces nothing. Only a part with the {target} symbol answers
   to resist and the flagbearer; Discord, which has none, takes every one
